@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initTextReveal();
   initImageLightbox();
   initActivitySliders();
+  initDynamicActivities();
 });
 
 // ==========================================
@@ -460,9 +461,6 @@ function initTextReveal() {
 // IMAGE LIGHTBOX MODAL
 // ==========================================
 function initImageLightbox() {
-  const triggers = document.querySelectorAll('.lightbox-trigger');
-  if (!triggers.length) return;
-
   let lightbox = document.getElementById('imageLightbox');
   if (!lightbox) {
     lightbox = document.createElement('div');
@@ -487,9 +485,10 @@ function initImageLightbox() {
   const closeBtn = document.getElementById('lightboxClose');
 
   function openLightbox(src, caption) {
+    if (!lightboxImg) return;
     lightboxImg.src = src;
     lightboxImg.alt = caption || 'Büyütülmüş Görsel';
-    lightboxCaption.textContent = caption || '';
+    if (lightboxCaption) lightboxCaption.textContent = caption || '';
     lightbox.classList.add('active');
     document.body.style.overflow = 'hidden';
   }
@@ -499,14 +498,14 @@ function initImageLightbox() {
     document.body.style.overflow = '';
   }
 
-  triggers.forEach(trigger => {
-    trigger.addEventListener('click', () => {
-      const img = trigger.querySelector('img');
-      // Canlı sitede (production) Vite tarafından hash'lenmiş çalışan gerçek resim URL'sini al
-      const src = img?.currentSrc || img?.src || trigger.getAttribute('data-full');
-      const caption = trigger.getAttribute('data-caption') || img?.alt || trigger.querySelector('figcaption')?.textContent?.trim();
-      if (src) openLightbox(src, caption);
-    });
+  // Hem mevcut statik hem de sonradan dinamik eklenen fotoğraflar için tek merkezli delegasyon
+  document.addEventListener('click', (e) => {
+    const trigger = e.target.closest('.lightbox-trigger');
+    if (!trigger) return;
+    const img = trigger.querySelector('img');
+    const src = img?.currentSrc || img?.src || trigger.getAttribute('data-full');
+    const caption = trigger.getAttribute('data-caption') || img?.alt || trigger.querySelector('figcaption')?.textContent?.trim();
+    if (src) openLightbox(src, caption);
   });
 
   if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
@@ -523,9 +522,12 @@ function initImageLightbox() {
 // ==========================================
 // ACTIVITY GALLERY SLIDERS
 // ==========================================
-function initActivitySliders() {
-  const sliderWraps = document.querySelectorAll('.act-slider-wrap');
+function initActivitySliders(container = document) {
+  const sliderWraps = container.querySelectorAll('.act-slider-wrap');
   sliderWraps.forEach(wrap => {
+    if (wrap.dataset.sliderInit) return;
+    wrap.dataset.sliderInit = 'true';
+
     const track = wrap.querySelector('.act-slider-track');
     const prevBtn = wrap.querySelector('.act-slider-arrow.prev');
     const nextBtn = wrap.querySelector('.act-slider-arrow.next');
@@ -554,5 +556,157 @@ function initActivitySliders() {
     });
   });
 }
+
+// ==========================================
+// DİNAMİK FAALİYETLER (Google Sheets & Apps Script Entegrasyonu)
+// ==========================================
+// Google Apps Script Web App URL'si:
+const GOOGLE_APPS_SCRIPT_URL = window.HAVACILAR_SHEETS_API_URL || 'https://script.google.com/macros/s/AKfycbwAnWMZwiibhVrTEDd1ugDaWEia-jEgr5xlSjAXG8Xy0jxm8zv93bjDm2ZCidxcEy3PvA/exec';
+
+function escapeHTML(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDisplayDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (!isNaN(d.getTime())) {
+    return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  return String(dateStr).trim();
+}
+
+async function initDynamicActivities() {
+  const container = document.getElementById('dynamicActivitiesList');
+  if (!container) return;
+
+  const apiUrl = GOOGLE_APPS_SCRIPT_URL;
+  if (!apiUrl) {
+    // API URL henüz eklenmemişse statik faaliyetler kesintisiz görüntülenmeye devam eder
+    return;
+  }
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'GET',
+      redirect: 'follow'
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP Hata: ${response.status}`);
+    }
+
+    const result = await response.json();
+    if (result && result.status === 'success' && Array.isArray(result.data) && result.data.length > 0) {
+      renderDynamicActivities(container, result.data);
+    }
+  } catch (err) {
+    console.warn('Dinamik faaliyetler yüklenirken bir problem oluştu:', err);
+  }
+}
+
+function renderDynamicActivities(container, items) {
+  container.innerHTML = '';
+
+  items.forEach((item, index) => {
+    const blockEl = document.createElement('div');
+    blockEl.className = 'act-block dynamic-act-block';
+    blockEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
+
+    const safeTitle = escapeHTML(item.title);
+    const safeDesc = escapeHTML(item.description);
+    const safeCategory = escapeHTML(item.category || 'Genel Faaliyet');
+    const safeDate = escapeHTML(formatDisplayDate(item.date));
+    const safeCaption = escapeHTML(item.caption);
+    const orderNo = String(item.order && item.order < 9000 ? item.order : (index + 7)).padStart(2, '0');
+
+    let html = `
+      <div class="act-block-header">
+        <span class="act-no">${orderNo}</span>
+        <div class="act-block-title-wrap">
+          <div class="act-meta">
+            <span class="act-category-badge">${safeCategory}</span>
+            ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
+          </div>
+          <h3>${safeTitle}</h3>
+          <p class="act-block-desc">${safeDesc}</p>
+        </div>
+      </div>
+    `;
+
+    // Fotoğraflar (Google Drive CDN doğrudan görselleri)
+    const photos = Array.isArray(item.photos) ? item.photos : [];
+    if (photos.length === 1) {
+      html += `
+        <div class="act-gallery">
+          <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || safeTitle}">
+            <div class="act-img-box"><img src="${escapeHTML(photos[0])}" alt="${safeTitle}" loading="lazy" /></div>
+            ${safeCaption ? `<figcaption><strong>${safeTitle}</strong>${safeCaption}</figcaption>` : ''}
+          </figure>
+        </div>
+      `;
+    } else if (photos.length === 2) {
+      html += `
+        <div class="act-gallery act-gallery-2">
+          ${photos.map((p, pIdx) => `
+            <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || `${safeTitle} (${pIdx + 1})`}">
+              <div class="act-img-box"><img src="${escapeHTML(p)}" alt="${safeTitle} ${pIdx + 1}" loading="lazy" /></div>
+              ${safeCaption ? `<figcaption><strong>${safeTitle}</strong>${safeCaption}</figcaption>` : ''}
+            </figure>
+          `).join('')}
+        </div>
+      `;
+    } else if (photos.length > 2) {
+      html += `
+        <div class="act-slider-wrap">
+          <button class="act-slider-arrow prev" aria-label="Önceki Fotoğraflar"><i class="fas fa-chevron-left"></i></button>
+          <div class="act-gallery act-slider-track">
+            ${photos.map((p, pIdx) => `
+              <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || `${safeTitle} (${pIdx + 1})`}">
+                <div class="act-img-box"><img src="${escapeHTML(p)}" alt="${safeTitle} ${pIdx + 1}" loading="lazy" /></div>
+                ${safeCaption ? `<figcaption><strong>${safeTitle}</strong>${safeCaption}</figcaption>` : ''}
+              </figure>
+            `).join('')}
+          </div>
+          <button class="act-slider-arrow next" aria-label="Sonraki Fotoğraflar"><i class="fas fa-chevron-right"></i></button>
+        </div>
+      `;
+    }
+
+    // Video (YouTube Embed)
+    if (item.video && item.video.embedUrl) {
+      html += `
+        <div class="act-video-wrap">
+          <div class="act-video-responsive">
+            <iframe 
+              src="${escapeHTML(item.video.embedUrl)}" 
+              title="${safeTitle}" 
+              loading="lazy" 
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+              allowfullscreen>
+            </iframe>
+          </div>
+        </div>
+      `;
+    }
+
+    blockEl.innerHTML = html;
+    container.appendChild(blockEl);
+  });
+
+  // Dinamik içeriklerin slider ve animasyonlarını başlat
+  initActivitySliders(container);
+}
+
+// Konsol / test erişimi için global referanslar
+window.loadDynamicActivities = initDynamicActivities;
+window.renderDynamicActivities = renderDynamicActivities;
+
 
 
