@@ -891,7 +891,7 @@ function renderBlockBuilderHtml() {
           '</div>' +
           '<div class="block-actions">' +
             '<button class="act-btn" onclick="editBlock(' + index + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
-            '<button class="act-btn btn-del" onclick="deleteBlock(\'' + item.id + '\')"><i class="fas fa-trash"></i></button>' +
+            '<button class="act-btn btn-del" onclick="deleteBlock(' + index + ')"><i class="fas fa-trash"></i></button>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -1065,7 +1065,9 @@ function renderBlockBuilderHtml() {
         .saveAdminBlock(payload);
     }
 
-    function deleteBlock(id) {
+    function deleteBlock(idx) {
+      var item = allBlocks[idx];
+      if (!item || !item.id) return;
       if (!confirm('Bu bölümü silmek istediğinize emin misiniz?')) return;
       showToast('Bölüm siliniyor...', 'info');
       google.script.run
@@ -1081,7 +1083,7 @@ function renderBlockBuilderHtml() {
         .withFailureHandler(function(err) {
           showToast('Silme hatası: ' + err.toString(), 'error');
         })
-        .deleteAdminBlock(id, currentAdminKey);
+        .deleteAdminBlock(item.id, currentAdminKey);
     }
 
     function showToast(msg, type) {
