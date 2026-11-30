@@ -659,35 +659,43 @@ function renderDynamicNews(newsItems) {
   const homeNews = newsItems.filter(n => n.showOnHome !== false);
   if (!homeNews.length) return;
 
-  const activitiesSec = document.getElementById('activities');
-  if (!activitiesSec) return;
-
-  let newsWrap = document.getElementById('dynamicNewsSection');
+  // Seçenek 2: Hero alanının hemen altı
+  let newsWrap = document.getElementById('homepageAnnouncementSlot');
   if (!newsWrap) {
-    newsWrap = document.createElement('div');
-    newsWrap.id = 'dynamicNewsSection';
-    newsWrap.className = 'dynamic-news-section';
-    newsWrap.style.marginBottom = '2.5rem';
-    activitiesSec.querySelector('.wrap')?.prepend(newsWrap);
+    const heroSec = document.getElementById('hero');
+    if (heroSec) {
+      newsWrap = document.createElement('div');
+      newsWrap.id = 'homepageAnnouncementSlot';
+      heroSec.after(newsWrap);
+    }
   }
+  if (!newsWrap) return;
 
   newsWrap.innerHTML = `
-    <div class="news-banner" style="background: linear-gradient(135deg, #0d1b2a 0%, #1b2d42 100%); border-radius: 12px; padding: 1.5rem 2rem; color: white; border-left: 5px solid var(--gold, #c9a84c); box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
-      <div style="display: flex; align-items: center; gap: 0.6rem; color: #c9a84c; font-weight: 800; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.5rem;">
-        <i class="fas fa-bullhorn"></i> Güncel Duyurular ve Haberler
-      </div>
-      <div class="news-list" style="display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem;">
-        ${homeNews.map(n => `
-          <div class="news-item" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.8rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-              <h4 style="font-size: 1.05rem; font-weight: 700; color: white; margin: 0;">${escapeHTML(n.title)}</h4>
-              <span style="font-size: 0.78rem; color: #cbd5e1;"><i class="far fa-calendar-alt"></i> ${escapeHTML(n.date || '')}</span>
-            </div>
-            ${n.content ? `<div style="font-size: 0.88rem; color: #e2e8f0; margin-top: 0.4rem; line-height: 1.5;">${sanitizeRichHtml(n.content)}</div>` : ''}
+    <section class="homepage-announcement-section" style="background: linear-gradient(135deg, #0d1b2a 0%, #15273b 100%); padding: 1.8rem 0; border-top: 3px solid var(--gold, #c9a84c); border-bottom: 3px solid var(--gold, #c9a84c); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
+      <div class="container" style="max-width: 1000px; margin: 0 auto; padding: 0 1rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1.2rem; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 0.8rem;">
+          <div style="display: flex; align-items: center; gap: 0.6rem; color: #c9a84c; font-weight: 800; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.5px;">
+            <i class="fas fa-bullhorn" style="font-size: 1.15rem;"></i> Güncel Duyurular ve Haberler
           </div>
-        `).join('')}
+          <span style="font-size: 0.78rem; color: #94a3b8; font-weight: 600;">1982 Mezunu Havacılar Derneği</span>
+        </div>
+        <div class="news-list" style="display: flex; flex-direction: column; gap: 1.2rem;">
+          ${homeNews.map(n => `
+            <div class="news-card" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 1.4rem; transition: all 0.2s;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.6rem;">
+                <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                  ${n.category ? `<span style="background: #c9a84c; color: #0d1b2a; font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; text-transform: uppercase;">${escapeHTML(n.category)}</span>` : ''}
+                  <h3 style="font-size: 1.2rem; font-weight: 700; color: #ffffff; margin: 0;">${escapeHTML(n.title)}</h3>
+                </div>
+                ${n.date ? `<span style="font-size: 0.82rem; color: #cbd5e1;"><i class="far fa-calendar-alt"></i> ${escapeHTML(n.date)}</span>` : ''}
+              </div>
+              ${n.content ? `<div class="rich-content" style="font-size: 0.95rem; color: #e2e8f0; line-height: 1.6; margin-top: 0.6rem;">${sanitizeRichHtml(n.content)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
       </div>
-    </div>
+    </section>
   `;
 }
 
