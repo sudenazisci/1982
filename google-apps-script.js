@@ -2,35 +2,30 @@
  * 1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği
  * Google Tabanlı Zengin İçerik Yönetim Paneli (CMS) & Web API
  * 
- * GÜVENLİK GÜNCELLEMESİ:
- * - Admin Paneli Şifre / Güvenlik Korumalıdır.
- * - Sadece yetkili (itsaygin@gmail.com) giriş yapabilir.
- * - Web sitesi ziyaretçileri ise şifresiz sadece "Yayınlandı" olanları görür.
+ * Sürüm: 2.1 (Tam Güvenlikli ve RPC Destekli)
  */
 
-// YÖNETİCİ GÜVENLİK ŞİFRESİ (Bunu istediğiniz zaman değiştirebilirsiniz)
+// ==========================================
+// YÖNETİCİ GÜVENLİK AYARLARI
+// ==========================================
 const ADMIN_PASSWORD = "1982Havacilar!";
 const AUTHORIZED_USER = "itsaygin@gmail.com";
+
+// ==========================================
+// HTTP ENDPOINTLERİ (GET & POST)
+// ==========================================
 
 function doGet(e) {
   e = e || { parameter: {} };
   
-  // Web sitesi için herkese açık yayınlananlar API'si
+  // Web sitesi yayınlanan faaliyetleri çekmek istediğinde
   if (e.parameter.action === 'get_published' || (!e.parameter.view && e.parameter.format === 'json') || e.parameter.api === 'true') {
     return getPublishedContentJson();
   }
 
-  // Yönetim Paneli için tüm içerikler (Şifre Korumalı)
-  if (e.parameter.action === 'get_all_admin') {
-    if (e.parameter.key !== ADMIN_PASSWORD) {
-      return jsonResponse({ status: "error", message: "Yetkisiz erişim! Geçersiz yönetici anahtarı." });
-    }
-    return getAllContentJson();
-  }
-
-  // Tarayıcıdan açıldığında Güvenlik Korumalı Yönetim Panelini aç
+  // Tarayıcıdan açıldığında Yönetici Panelini HTML olarak sun
   return HtmlService.createHtmlOutput(renderAdminPanelHtml())
-    .setTitle("1982 Havacılar Derneği - Yetkili Yönetim Paneli")
+    .setTitle("1982 Havacılar Derneği - Güvenli Yönetim Paneli")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -44,21 +39,17 @@ function doPost(e) {
       payload = e.parameter || {};
     }
 
-    // GÜVENLİK KONTROLÜ: Yönetici şifresi doğrulanmadan hiçbir işlem yapılamaz!
     if (payload.adminKey !== ADMIN_PASSWORD) {
-      return jsonResponse({ status: "error", message: "Yetkisiz erişim! Yönetici şifresi hatalı." });
+      return jsonResponse({ status: "error", message: "Yetkisiz erişim! Yönetici şifresi geçersiz." });
     }
 
     const action = payload.action;
-
-    if (action === 'verify_login') {
-      return jsonResponse({ status: "success", message: "Giriş başarılı.", user: AUTHORIZED_USER });
-    } else if (action === 'save_content') {
-      return saveOrUpdateContent(payload);
+    if (action === 'save_content') {
+      return jsonResponse(saveOrUpdateContentInternal(payload));
     } else if (action === 'delete_content') {
-      return deleteContent(payload.id);
+      return jsonResponse(deleteContentInternal(payload.id));
     } else if (action === 'upload_images') {
-      return uploadImagesToDrive(payload.images || []);
+      return jsonResponse(uploadImagesInternal(payload.images || []));
     }
 
     return jsonResponse({ status: "error", message: "Bilinmeyen işlem." });
@@ -68,7 +59,65 @@ function doPost(e) {
 }
 
 // ==========================================
-// E-TABLO VERİ İŞLEMLERİ (CRUD)
+// YÖNETİM PANELİ SERVER FONKSİYONLARI (RPC)
+// google.script.run tarafından çağrılan güvenli metotlar
+// ==========================================
+
+/**
+ * 1. Şifre Doğrulama
+ */
+function verifyAdminPassword(pass) {
+  if (String(pass || '').trim() === ADMIN_PASSWORD) {
+    return JSON.stringify({ status: "success", message: "Giriş başarılı.", user: AUTHORIZED_USER });
+  }
+  return JSON.stringify({ status: "error", message: "Hatalı şifre! Lütfen tekrar deneyiniz." });
+}
+
+/**
+ * 2. Tüm İçerikleri Getir (Şifre Korumalı)
+ */
+function getAdminContents(adminKey) {
+  if (String(adminKey || '').trim() !== ADMIN_PASSWORD) {
+    return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
+  }
+  return JSON.stringify(getAllContentData());
+}
+
+/**
+ * 3. İçerik Kaydet / Güncelle (Şifre Korumalı)
+ */
+function saveAdminContent(payload) {
+  if (!payload || String(payload.adminKey || '').trim() !== ADMIN_PASSWORD) {
+    return JSON.stringify({ status: "error", message: "Yetkisiz erişim! Yönetici şifresi geçersiz." });
+  }
+  const result = saveOrUpdateContentInternal(payload);
+  return JSON.stringify(result);
+}
+
+/**
+ * 4. İçerik Sil (Şifre Korumalı)
+ */
+function deleteAdminContent(id, adminKey) {
+  if (String(adminKey || '').trim() !== ADMIN_PASSWORD) {
+    return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
+  }
+  const result = deleteContentInternal(id);
+  return JSON.stringify(result);
+}
+
+/**
+ * 5. Fotoğraf Yükle (Şifre Korumalı)
+ */
+function uploadAdminImages(images, adminKey) {
+  if (String(adminKey || '').trim() !== ADMIN_PASSWORD) {
+    return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
+  }
+  const result = uploadImagesInternal(images);
+  return JSON.stringify(result);
+}
+
+// ==========================================
+// E-TABLO VE GOOGLE DRIVE İÇ İŞLEMLERİ
 // ==========================================
 
 function getSheet() {
@@ -80,9 +129,6 @@ function getSheet() {
   return sheet;
 }
 
-/**
- * Web Sitesi için sadece "Yayınlandı" olanları döner (Herkese açık)
- */
 function getPublishedContentJson() {
   try {
     const sheet = getSheet();
@@ -133,10 +179,7 @@ function getPublishedContentJson() {
   }
 }
 
-/**
- * Yönetim Paneli için tüm içerikler (Sadece Yönetici Şifresi ile)
- */
-function getAllContentJson() {
+function getAllContentData() {
   try {
     const sheet = getSheet();
     const data = sheet.getDataRange().getValues();
@@ -163,13 +206,13 @@ function getAllContentJson() {
     }
 
     items.sort((a, b) => b.id - a.id);
-    return jsonResponse({ status: "success", data: items });
+    return { status: "success", data: items };
   } catch (err) {
-    return jsonResponse({ status: "error", message: err.toString() });
+    return { status: "error", message: err.toString() };
   }
 }
 
-function saveOrUpdateContent(payload) {
+function saveOrUpdateContentInternal(payload) {
   const sheet = getSheet();
   const data = sheet.getDataRange().getValues();
 
@@ -206,31 +249,31 @@ function saveOrUpdateContent(payload) {
     sheet.getRange(targetRow, 1, 1, 11).setValues([[
       id, title, category, dateVal, description, photos, caption, video, status, order, timestamp
     ]]);
-    return jsonResponse({ status: "success", message: "İçerik başarıyla güncellendi.", id: id });
+    return { status: "success", message: "İçerik başarıyla güncellendi.", id: id };
   } else {
     const newId = new Date().getTime();
     sheet.appendRow([
       newId, title, category, dateVal, description, photos, caption, video, status, order, timestamp
     ]);
-    return jsonResponse({ status: "success", message: "İçerik başarıyla kaydedildi.", id: newId });
+    return { status: "success", message: "İçerik başarıyla kaydedildi.", id: newId };
   }
 }
 
-function deleteContent(id) {
-  if (!id) return jsonResponse({ status: "error", message: "ID belirtilmedi." });
+function deleteContentInternal(id) {
+  if (!id) return { status: "error", message: "ID belirtilmedi." };
   const sheet = getSheet();
   const data = sheet.getDataRange().getValues();
 
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(id)) {
       sheet.deleteRow(i + 1);
-      return jsonResponse({ status: "success", message: "İçerik başarıyla silindi." });
+      return { status: "success", message: "İçerik başarıyla silindi." };
     }
   }
-  return jsonResponse({ status: "error", message: "Kayıt bulunamadı." });
+  return { status: "error", message: "Kayıt bulunamadı." };
 }
 
-function uploadImagesToDrive(images) {
+function uploadImagesInternal(images) {
   const uploadedUrls = [];
   let folder;
   
@@ -255,7 +298,7 @@ function uploadImagesToDrive(images) {
     } catch (e) {}
   });
 
-  return jsonResponse({ status: "success", urls: uploadedUrls });
+  return { status: "success", urls: uploadedUrls };
 }
 
 function processDrivePhotos(raw) {
@@ -344,7 +387,6 @@ function renderAdminPanelHtml() {
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Manrope', sans-serif; }
     body { background-color: var(--bg); color: var(--text); min-height: 100vh; }
     
-    /* Giriş Ekranı (Login Modal) */
     .login-overlay {
       position: fixed;
       top: 0; left: 0; width: 100%; height: 100%;
@@ -385,9 +427,9 @@ function renderAdminPanelHtml() {
       font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.2s;
     }
     .btn-login:hover { background: var(--navy-light); }
+    .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
     .login-error { color: #dc2626; font-size: 0.85rem; margin-top: 0.8rem; display: none; font-weight: 600; }
 
-    /* Üst Başlık */
     .header {
       background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
       color: white; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center;
@@ -401,7 +443,6 @@ function renderAdminPanelHtml() {
     .btn-logout { background: transparent; border: 1px solid rgba(255,255,255,0.3); color: white; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem; margin-left: 0.5rem; }
     .btn-logout:hover { background: rgba(255,255,255,0.2); }
 
-    /* Ana Düzen */
     .container { max-width: 1080px; margin: 2rem auto; padding: 0 1rem; display: none; }
     .card { background: var(--card); border-radius: var(--radius); padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; border: 1px solid var(--border); }
     .card-title { font-size: 1.25rem; font-weight: 700; color: var(--navy); margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.6rem; border-bottom: 2px solid #f1f5f9; padding-bottom: 0.8rem; }
@@ -444,7 +485,7 @@ function renderAdminPanelHtml() {
 </head>
 <body>
 
-  <!-- GÜVENLİK GİRİŞ MODALI -->
+  <!-- GÜVENLİK GİRİŞ EKRANI -->
   <div class="login-overlay" id="loginOverlay">
     <div class="login-card">
       <div class="login-logo"><i class="fas fa-shield-alt"></i></div>
@@ -457,7 +498,7 @@ function renderAdminPanelHtml() {
       </div>
 
       <input type="password" id="inputPassword" class="login-input" placeholder="Yönetici Giriş Şifrenizi Giriniz..." onkeydown="if(event.key==='Enter') verifyAdminLogin()">
-      <button type="button" class="btn-login" onclick="verifyAdminLogin()">
+      <button type="button" class="btn-login" id="btnLogin" onclick="verifyAdminLogin()">
         <i class="fas fa-key"></i> Güvenli Giriş Yap
       </button>
 
@@ -465,7 +506,7 @@ function renderAdminPanelHtml() {
     </div>
   </div>
 
-  <!-- YÖNETİM PANELİ ANA EKRANI -->
+  <!-- YÖNETİM PANELİ -->
   <header class="header">
     <div class="header-brand">
       <div class="header-logo">1982</div>
@@ -578,7 +619,6 @@ function renderAdminPanelHtml() {
   <script>
     var currentAdminKey = sessionStorage.getItem('havacilar_admin_key') || '';
 
-    // Giriş Kontrolü
     function checkSession() {
       if (currentAdminKey) {
         document.getElementById('loginOverlay').style.display = 'none';
@@ -593,6 +633,7 @@ function renderAdminPanelHtml() {
     function verifyAdminLogin() {
       var pass = document.getElementById('inputPassword').value.trim();
       var errEl = document.getElementById('loginError');
+      var btn = document.getElementById('btnLogin');
 
       if (!pass) {
         errEl.textContent = 'Lütfen şifrenizi giriniz.';
@@ -601,10 +642,14 @@ function renderAdminPanelHtml() {
       }
 
       errEl.style.display = 'none';
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Doğrulanıyor...';
 
-      // Backend'de şifreyi doğrula
       google.script.run
         .withSuccessHandler(function(resStr) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-key"></i> Güvenli Giriş Yap';
+          
           var res = JSON.parse(resStr);
           if (res.status === 'success') {
             currentAdminKey = pass;
@@ -613,15 +658,17 @@ function renderAdminPanelHtml() {
             document.getElementById('adminContainer').style.display = 'block';
             loadAdminContents();
           } else {
-            errEl.textContent = 'Hatalı şifre! Yalnızca yetkili yönetici girebilir.';
+            errEl.textContent = res.message || 'Hatalı şifre!';
             errEl.style.display = 'block';
           }
         })
         .withFailureHandler(function(err) {
-          errEl.textContent = 'Doğrulama hatası oluştu.';
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fas fa-key"></i> Güvenli Giriş Yap';
+          errEl.textContent = 'Bağlantı hatası: ' + err.toString();
           errEl.style.display = 'block';
         })
-        .doPost({ postData: { contents: JSON.stringify({ action: 'verify_login', adminKey: pass }) } });
+        .verifyAdminPassword(pass);
     }
 
     function logoutAdmin() {
@@ -692,15 +739,22 @@ function renderAdminPanelHtml() {
     }
 
     function loadAdminContents() {
+      if (!currentAdminKey) return;
+      
       google.script.run
         .withSuccessHandler(function(response) {
           var res = JSON.parse(response);
           if (res.status === 'success') {
             allItems = res.data || [];
             renderContentTable(allItems);
+          } else {
+            showToast(res.message, 'error');
           }
         })
-        .getAllContentJson();
+        .withFailureHandler(function(err) {
+          showToast('İçerikler yüklenemedi: ' + err.toString(), 'error');
+        })
+        .getAdminContents(currentAdminKey);
     }
 
     function renderContentTable(items) {
@@ -777,7 +831,10 @@ function renderAdminPanelHtml() {
             var finalPhotos = existingPhotos.concat(uploadRes.urls || []);
             saveRecord(finalPhotos, targetStatus);
           })
-          .uploadImagesToDrive(newPhotosBase64);
+          .withFailureHandler(function(err) {
+            showToast('Fotoğraf yükleme hatası: ' + err.toString(), 'error');
+          })
+          .uploadAdminImages(newPhotosBase64, currentAdminKey);
       } else {
         saveRecord(existingPhotos, targetStatus);
       }
@@ -785,7 +842,6 @@ function renderAdminPanelHtml() {
 
     function saveRecord(photos, targetStatus) {
       var payload = {
-        action: 'save_content',
         adminKey: currentAdminKey,
         id: document.getElementById('editContentId').value,
         title: document.getElementById('contentTitle').value.trim(),
@@ -810,7 +866,10 @@ function renderAdminPanelHtml() {
             showToast('Hata: ' + res.message, 'error');
           }
         })
-        .saveOrUpdateContent(payload);
+        .withFailureHandler(function(err) {
+          showToast('Kaydetme hatası: ' + err.toString(), 'error');
+        })
+        .saveAdminContent(payload);
     }
 
     function deleteItem(id) {
@@ -826,7 +885,10 @@ function renderAdminPanelHtml() {
             showToast('Hata: ' + res.message, 'error');
           }
         })
-        .deleteContent(id);
+        .withFailureHandler(function(err) {
+          showToast('Silme hatası: ' + err.toString(), 'error');
+        })
+        .deleteAdminContent(id, currentAdminKey);
     }
 
     function showToast(msg, type) {
