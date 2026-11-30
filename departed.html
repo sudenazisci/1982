@@ -496,10 +496,22 @@
       fetch(API_URL)
         .then(res => res.json())
         .then(result => {
-          if (result && result.status === 'success' && Array.isArray(result.departed) && result.departed.length > 0) {
-            // E-Tablodaki güncel kayıtları entegre et
+          if (result && result.status === 'success' && Array.isArray(result.departed) && result.departed.length >= 80) {
+            // E-Tabloda tüm kayıtlar hazır olduğunda listeyi güncelle
             departed.length = 0;
             result.departed.forEach(item => departed.push(item));
+            populateYearFilter();
+            filterAndSort();
+          } else if (result && result.status === 'success' && Array.isArray(result.departed) && result.departed.length > 0) {
+            // E-Tablodaki az sayıdaki kayıt için 84 yerel kaydı ASLA silme, mevcutların üzerine güncelle
+            result.departed.forEach(item => {
+              const existingIndex = departed.findIndex(d => d.no === item.no || (d.sicil && d.sicil === item.sicil));
+              if (existingIndex !== -1) {
+                departed[existingIndex] = Object.assign({}, departed[existingIndex], item);
+              } else {
+                departed.push(item);
+              }
+            });
             populateYearFilter();
             filterAndSort();
           }
