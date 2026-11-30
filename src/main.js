@@ -558,7 +558,7 @@ function initActivitySliders(container = document) {
 }
 
 // ==========================================
-// DİNAMİK FAALİYETLER (Google Sheets & Apps Script Entegrasyonu)
+// DİNAMİK İÇERİK YÖNETİMİ (Google Sheets & Apps Script Entegrasyonu)
 // ==========================================
 // Google Apps Script Web App URL'si:
 const GOOGLE_APPS_SCRIPT_URL = window.HAVACILAR_SHEETS_API_URL || 'https://script.google.com/macros/s/AKfycbwAnWMZwiibhVrTEDd1ugDaWEia-jEgr5xlSjAXG8Xy0jxm8zv93bjDm2ZCidxcEy3PvA/exec';
@@ -584,11 +584,9 @@ function formatDisplayDate(dateStr) {
 
 function sanitizeRichHtml(html) {
   if (!html) return '';
-  // Düz metinse paragrafa sar ve satır başlarını koru
   if (!/<[a-z][\s\S]*>/i.test(html)) {
     return `<p>${escapeHTML(html).replace(/\n/g, '<br>')}</p>`;
   }
-  // XSS güvenliği: script ve zararlı öznitelikleri temizle, güvenli HTML biçimlendirmesini koru
   return html
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
     .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
@@ -599,32 +597,155 @@ function sanitizeRichHtml(html) {
 }
 
 async function initDynamicActivities() {
-  const container = document.getElementById('dynamicActivitiesList');
-  if (!container) return;
-
-  if (!GOOGLE_APPS_SCRIPT_URL) {
-    return;
-  }
-
   const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
-  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=get_published`;
+  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData`;
 
   try {
-    const response = await fetch(apiUrl, {
-      method: 'GET',
-      redirect: 'follow'
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP Hata: ${response.status}`);
-    }
+    const response = await fetch(apiUrl, { method: 'GET', redirect: 'follow' });
+    if (!response.ok) return;
 
     const result = await response.json();
-    if (result && result.status === 'success' && Array.isArray(result.data) && result.data.length > 0) {
-      renderDynamicActivities(container, result.data);
+    if (result && result.status === 'success') {
+      // 1. Faaliyetleri Render Et
+      const actContainer = document.getElementById('dynamicActivitiesList');
+      if (actContainer && Array.isArray(result.activities) && result.activities.length > 0) {
+        renderDynamicActivities(actContainer, result.activities);
+      }
+
+      // 2. Duyuruları Render Et
+      if (Array.isArray(result.news) && result.news.length > 0) {
+        renderDynamicNews(result.news);
+      }
+
+      // 3. Genel Ayarları ve İletişim Bilgilerini Güncelle
+      if (result.settings) {
+        applyDynamicSettings(result.settings);
+      }
+
+      // 4. Yönetim Kurulu Güncellemesi
+      if (Array.isArray(result.management) && result.management.length > 0) {
+        applyDynamicManagement(result.management);
+      }
+
+      // 5. Resmi Belgeler Güncellemesi
+      if (Array.isArray(result.documents) && result.documents.length > 0) {
+        applyDynamicDocuments(result.documents);
+      }
     }
   } catch (err) {
-    console.warn('Dinamik faaliyetler yüklenirken bir problem oluştu:', err);
+    console.warn('Dinamik veriler yüklenirken bir problem oluştu:', err);
+  }
+}
+
+function applyDynamicDocuments(docs) {
+  const tuzukDoc = docs.find(d => d.category === 'tuzuk');
+  if (tuzukDoc && tuzukDoc.fileUrl) {
+    const downBtn = document.getElementById('bylawsDownloadBtn');
+    const openBtn = document.getElementById('bylawsOpenBtn');
+    const homeDown = document.getElementById('homepageBylawsDownload');
+    if (downBtn) downBtn.href = tuzukDoc.fileUrl;
+    if (openBtn) openBtn.href = tuzukDoc.fileUrl;
+    if (homeDown) homeDown.href = tuzukDoc.fileUrl;
+  }
+
+  const uyelikDoc = docs.find(d => d.category === 'uyelik');
+  if (uyelikDoc && uyelikDoc.fileUrl) {
+    const memLink = document.querySelector('a[download*="UyelikKayitFormu"]') || document.querySelector('a[href*="HAVACILAR"]');
+    if (memLink) memLink.href = uyelikDoc.fileUrl;
+  }
+}
+
+function renderDynamicNews(newsItems) {
+  const homeNews = newsItems.filter(n => n.showOnHome !== false);
+  if (!homeNews.length) return;
+
+  const activitiesSec = document.getElementById('activities');
+  if (!activitiesSec) return;
+
+  let newsWrap = document.getElementById('dynamicNewsSection');
+  if (!newsWrap) {
+    newsWrap = document.createElement('div');
+    newsWrap.id = 'dynamicNewsSection';
+    newsWrap.className = 'dynamic-news-section';
+    newsWrap.style.marginBottom = '2.5rem';
+    activitiesSec.querySelector('.wrap')?.prepend(newsWrap);
+  }
+
+  newsWrap.innerHTML = `
+    <div class="news-banner" style="background: linear-gradient(135deg, #0d1b2a 0%, #1b2d42 100%); border-radius: 12px; padding: 1.5rem 2rem; color: white; border-left: 5px solid var(--gold, #c9a84c); box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+      <div style="display: flex; align-items: center; gap: 0.6rem; color: #c9a84c; font-weight: 800; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.5rem;">
+        <i class="fas fa-bullhorn"></i> Güncel Duyurular ve Haberler
+      </div>
+      <div class="news-list" style="display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem;">
+        ${homeNews.map(n => `
+          <div class="news-item" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.8rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+              <h4 style="font-size: 1.05rem; font-weight: 700; color: white; margin: 0;">${escapeHTML(n.title)}</h4>
+              <span style="font-size: 0.78rem; color: #cbd5e1;"><i class="far fa-calendar-alt"></i> ${escapeHTML(n.date || '')}</span>
+            </div>
+            ${n.content ? `<div style="font-size: 0.88rem; color: #e2e8f0; margin-top: 0.4rem; line-height: 1.5;">${sanitizeRichHtml(n.content)}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function applyDynamicSettings(settings) {
+  if (settings.iban) {
+    const ibanEl = document.getElementById('ibanText');
+    if (ibanEl) ibanEl.textContent = settings.iban;
+  }
+}
+
+function applyDynamicManagement(mgmtList) {
+  // Kurucu üyeler
+  const founders = mgmtList.filter(m => m.boardType === 'Kurucu Üyeler');
+  const board = mgmtList.filter(m => m.boardType === 'Yönetim Kurulu');
+  const audit = mgmtList.filter(m => m.boardType === 'Denetim Kurulu');
+
+  if (founders.length > 0) {
+    const foundersGrid = document.querySelector('.founders-grid');
+    if (foundersGrid) {
+      foundersGrid.innerHTML = founders.map(f => `
+        <div class="founder-card">
+          <div class="founder-avatar"><i class="fas fa-user-tie"></i></div>
+          <div class="founder-name">${escapeHTML(f.name)}</div>
+          <div class="founder-role">${escapeHTML(f.role || 'Kurucu Üye')}</div>
+        </div>
+      `).join('');
+    }
+  }
+
+  if (board.length > 0) {
+    const boardWrap = document.querySelector('.board-panel:not(.audit) .board-members');
+    if (boardWrap) {
+      boardWrap.innerHTML = board.map(b => {
+        const isPresident = b.role && b.role.toLowerCase().includes('başkan') && !b.role.toLowerCase().includes('yardımcısı');
+        return `
+          <div class="board-member ${isPresident ? 'president' : ''}">
+            <div class="bm-rank">${escapeHTML(b.role)}</div>
+            <div class="bm-avatar ${isPresident ? 'president-avatar' : ''}">
+              <i class="fas ${isPresident ? 'fa-crown' : 'fa-user-tie'}"></i>
+            </div>
+            <div class="bm-name">${escapeHTML(b.name)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  if (audit.length > 0) {
+    const auditWrap = document.querySelector('.board-panel.audit .board-members');
+    if (auditWrap) {
+      auditWrap.innerHTML = audit.map(a => `
+        <div class="board-member">
+          <div class="bm-rank">${escapeHTML(a.role || 'Denetçi')}</div>
+          <div class="bm-avatar audit-avatar"><i class="fas fa-user-shield"></i></div>
+          <div class="bm-name">${escapeHTML(a.name)}</div>
+        </div>
+      `).join('');
+    }
   }
 }
 
