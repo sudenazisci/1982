@@ -1,28 +1,13 @@
 /**
  * 1982 HAVACILAR DERNEĞİ - SİTEYE ÖZEL YÖNETİM SİSTEMİ (CMS)
  * -------------------------------------------------------------
- * Sürüm: 4.0 - Tam Entegre Site Yönetim Sistemi
- * 
- * Bu Apps Script kodu; 1982havacilar.org.tr sitesinin gerçek yapısına uygun
- * olarak 6 ana kategoriyi yönetir:
- *  1. Duyurular & Haberler
- *  2. Faaliyetlerimiz (Kategori, Galeri, Video)
- *  3. Aramızdan Ayrılanlar (Şehitlerimiz ve Vefat Eden Devrelerimiz)
- *  4. Yönetim & Denetim Kurulu
- *  5. Resmi Belgeler & Tüzük (PDF Yönetimi)
- *  6. Bağış, İletişim & Kurumsal Künye (IBAN, Adres, Telefon, DERBİS)
+ * Sürüm: 4.1 - Tüm Veriler Entegre (84 Vefat + Yönetim Kurulu)
  */
 
-// ==========================================
-// GÜVENLİK VE AYARLAR
-// ==========================================
 var ADMIN_PASSWORD = "1982Havacilar!";
 var SPREADSHEET_NAME = "1982 Havacılar Web Sitesi İçerik Yönetimi";
 var DRIVE_FOLDER_NAME = "1982 Havacılar Web Belgeleri";
 
-// ==========================================
-// DO GET - API & PANEL SUNUCUSU
-// ==========================================
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : '';
   
@@ -30,22 +15,20 @@ function doGet(e) {
     return getPublicDataResponse();
   }
 
-  // Varsayılan: Siteye özel yönetim paneli HTML arayüzünü sun
   return HtmlService.createHtmlOutput(renderAdminPanelHtml())
     .setTitle("Yönetim Paneli · 1982 Havacılar Derneği")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-// ==========================================
-// E-TABLO VE BAŞLANGIÇ VERİLERİ (SEED)
-// ==========================================
 function getSpreadsheet() {
   var files = DriveApp.getFilesByName(SPREADSHEET_NAME);
+  var ss;
   if (files.hasNext()) {
-    return SpreadsheetApp.open(files.next());
+    ss = SpreadsheetApp.open(files.next());
+  } else {
+    ss = SpreadsheetApp.create(SPREADSHEET_NAME);
   }
-  var ss = SpreadsheetApp.create(SPREADSHEET_NAME);
   initAllSheets(ss);
   return ss;
 }
@@ -53,8 +36,10 @@ function getSpreadsheet() {
 function initAllSheets(ss) {
   // 1. DUYURULAR
   var shNews = ss.getSheetByName("Duyurular") || ss.insertSheet("Duyurular");
-  if (shNews.getLastRow() === 0) {
-    shNews.appendRow(["ID", "Başlık", "Kategori", "Tarih", "Kapak Görseli", "İçerik", "Ana Sayfada Göster", "Sıra", "Durum", "Güncellenme"]);
+  if (shNews.getLastRow() <= 1) {
+    if (shNews.getLastRow() === 0) {
+      shNews.appendRow(["ID", "Başlık", "Kategori", "Tarih", "Kapak Görseli", "İçerik", "Ana Sayfada Göster", "Sıra", "Durum", "Güncellenme"]);
+    }
     shNews.appendRow([
       "duyuru_1",
       "Olağan Genel Kurul Toplantısı İlanı",
@@ -71,8 +56,10 @@ function initAllSheets(ss) {
 
   // 2. FAALİYETLER
   var shActs = ss.getSheetByName("Faaliyetler") || ss.insertSheet("Faaliyetler");
-  if (shActs.getLastRow() === 0) {
-    shActs.appendRow(["ID", "Başlık", "Kategori", "Tarih", "Özet", "İçerik", "Fotoğraflar", "Video", "Sıra", "Durum", "Güncellenme"]);
+  if (shActs.getLastRow() <= 1) {
+    if (shActs.getLastRow() === 0) {
+      shActs.appendRow(["ID", "Başlık", "Kategori", "Tarih", "Özet", "İçerik", "Fotoğraflar", "Video", "Sıra", "Durum", "Güncellenme"]);
+    }
     shActs.appendRow([
       "faaliyet_1",
       "TEV İş Birliği & Üniversite Eğitim Bursları",
@@ -127,29 +114,24 @@ function initAllSheets(ss) {
     ]);
   }
 
-  // 3. VEFAT EDENLER
+  // 3. VEFAT EDENLER (Mevcut Sitedeki 84 Kaydın Tamamı)
   var shDep = ss.getSheetByName("Vefat_Edenler") || ss.insertSheet("Vefat_Edenler");
-  if (shDep.getLastRow() === 0) {
-    shDep.appendRow(["ID", "No", "Rütbe / Sınıf", "Adı", "Soyadı", "Sicil No", "Ayrılış Tarihi", "Vefat Tarihi", "Defin Yeri", "Şehit", "Not", "Sıra", "Güncellenme"]);
-    
-    // Şehidimiz Hüseyin Kutlu ve örnek başlangıç kayıtları
-    var seedDeparted = [
-      ["dep_58", 58, "Hv.Slh.Müht.Asb.Bçvş.", "Hüseyin", "KUTLU", "1982-L-16", "22.09.1999", "22.09.1999", "Eskişehir", "Evet", "ŞEHİT", 58],
-      ["dep_77", 77, "Hv.İkm.Asb.Kd.Bçvş.", "Eren Ergin", "ÖZDEMİR", "1982-84", "16.02.2004", "01.02.2026", "Polatlı ANKARA", "Hayır", "-", 77],
-      ["dep_78", 78, "Hv.Ulş.Asb.Kd.Bçvş.", "Hakan", "GÖKDEMİR", "1982-40", "01.09.2017", "09.08.2026", "Cimşit Mezarlığı ANKARA", "Hayır", "-", 78],
-      ["dep_79", 79, "Hv.Mu.Asb.Kd.Bçvş.", "Metin", "FİDAN", "1982-37", "20.02.2006", "15.02.2025", "Salihli Asri Mezarlığı MANİSA", "Hayır", "-", 79],
-      ["dep_80", 80, "Hv.Rd.Asb.Kd.Bçvş.", "Cazım", "HARPUTLU", "1982-42", "07.04.2015", "13.09.2025", "İzmir", "Hayır", "-", 80],
-      ["dep_83", 83, "Hv.Rd.Asb.Kd.Bçvş.", "Erdoğan", "YÜCE", "1982-17", "05.02.2004", "03.05.2026", "Seferihisar", "Hayır", "-", 83]
-    ];
-    seedDeparted.forEach(function(row) {
+  if (shDep.getLastRow() <= 1) {
+    if (shDep.getLastRow() === 0) {
+      shDep.appendRow(["ID", "No", "Rütbe / Sınıf", "Adı", "Soyadı", "Sicil No", "Ayrılış Tarihi", "Vefat Tarihi", "Defin Yeri", "Şehit", "Not", "Sıra", "Güncellenme"]);
+    }
+    var depList = [["DEP_1",1,"Hv.Ulş.Asb.Kd.Bçvş","Akif","BAYRAK","1982-L-57","03.03.2005","04.04.2026","-","Hayır","-",1],["DEP_2",2,"Hv.Ulş.Asb.Kd.Bçvş.","İdris","UÇAR","1982-L-79","18.02.2008","12.03.2026","-","Hayır","-",2],["DEP_3",3,"Hv.Sih.Müht.Asb.Kd.Bçvş","Mehmet","BOZ","1982-L-44","16.03.2005","24.01.2026","Karaburun Saip Mezarlığı KARABURUN-İZMİR","Hayır","-",3],["DEP_4",4,"Hv.İkm.Asb.Kd.Bçvş.","Mehmet Ziya","ŞEN","1982-L-16","20.02.2006","28.04.2025","-","Hayır","-",4],["DEP_5",5,"Hv.İsth.Asb.Kd.Bçvş.","Uğur","GÜLHAN","1982-L-11","22.03.2004","03.10.2024","-","Hayır","-",5],["DEP_6",6,"Hv.İkm.Asb.Kd.Bçvş.","Özan","ÖNGEN","1982-L-15","22.02.2006","16.02.2024","Kuşçular Mezarlığı Ada3 URLA-İZMİR","Hayır","-",6],["DEP_7",7,"Hv.P.Asb.Kd.Bçvş.","Erdal","AYDIN","1982-L-30","02.04.2004","24.07.2023","-","Hayır","-",7],["DEP_8",8,"Hv.Mu.Asb.Kd.Bçvş.","Ali","SAVAŞ","1982-L-106","17.04.2006","15.04.2023","Zeytinli Köy Mezarlığı Edremit BALIKESİR","Hayır","-",8],["DEP_9",9,"Hv.ls.Asb.Kd.Bçvş","Ünsal","BOZDAĞ","1982-L-60","05.03.2003","05.03.2023","-","Hayır","-",9],["DEP_10",10,"Hv.P.Asb.Kd.Bçvş.","Ali Rıza","YALÇIN","1982-L-1","06.02.2004","05.09.2022","-","Hayır","-",10],["DEP_11",11,"Hv.Ulş.Kd.Bçvş.","Ahmet","KÜÇÜKSÜMBÜL","1982-L-59","01.09.2018","17.03.2022","-","Hayır","-",11],["DEP_12",12,"Hv.P.Asb.Kd.Bçvş.","Mehmet Ali","ÇAKAL","1982-L-48","03.02.2006","25.01.2022","-","Hayır","-",12],["DEP_13",13,"Hv.İs.Asb.Kd.Çvş.","Vahit","ALTUĞ","1982-L-110","16.02.1988","04.09.2021","-","Hayır","-",13],["DEP_14",14,"Hv.İkm.Asb.Kd.Bçvş.","Cengiz","DEMİR","1982-L-34","16.02.2004","02.08.2021","-","Hayır","-",14],["DEP_15",15,"Hv.Mu.Asb.Kd.Bçvş.","Seydi Ahmet","ÇÖYGÜN","1982-L-128","27.01.2003","13.07.2021","-","Hayır","-",15],["DEP_16",16,"Hv.Uçk.Bkm.Asb.Kd.Bçvş.","Necdet","KORKUT","1982-L-8","16.02.2004","24.05.2021","Asri Mezarlık TURGUTLU-MANİSA","Hayır","-",16],["DEP_17",17,"Hv.Uçk.Bkm.Asb.Kd.Bçvs","Adnan","SEYRAN","1982-L-33","16.04.2008","04.11.2020","-","Hayır","-",17],["DEP_18",18,"Hv.Mu.Asb.Kd.Bçvş.","Zafer","GÜNGÖREN","1982-L-122","23.05.2007","27.10.2020","-","Hayır","-",18],["DEP_19",19,"Hv.Mu.Asb.Kd.Bçvş.","Halil","YALÇIN","1982-L-84","01.02.2005","06.09.2020","-","Hayır","-",19],["DEP_20",20,"Hv.is.Asb.Kd.Bçvş.","ibrahim","ARICILAR","1982-L-25","04.02.2003","04.09.2020","-","Hayır","-",20],["DEP_21",21,"Hv.Svn.Asb.Kd.Bçvş.","Fahret","ORAK","1982-L-27","17.02.2004","31.08.2020","-","Hayır","-",21],["DEP_22",22,"l Hv.Lv.Asb.Kd.Bçvş.","Faruk","ERİŞ","1982-L-46","18.05.2001","20.07.2020","-","Hayır","-",22],["DEP_23",23,"Hv.Ulş.Asb.Kd.Bçvş.","Halit","INCE","1982-L-46","19.03.2002","07.06.2020","-","Hayır","-",23],["DEP_24",24,"Hv.lkm.Asb.Kd.Bçvş.","Resul Yavuz","KARADAĞ","1982-L-82","16.03.2007","31.03.2020","-","Hayır","-",24],["DEP_25",25,"Hv.Per.Asb.Kd.Bçvş.","irfan","AKDENİZ","1982-L-47","24.04.2007","04.07.2019","-","Hayır","-",25],["DEP_26",26,"Hv.İs.Asb.Kd.Bçvş.","Aletdin","ÜZÜMCÜ","1982-L-94","18.04.2007","14.12.2018","-","Hayır","-",26],["DEP_27",27,"Hv.Per.Asb.Kd.Bçvş.","Tufan","ARIRT","1982-L-64","16.09.2002","09.09.2018","-","Hayır","-",27],["DEP_28",28,"Hv.Lv.Asb.Kd.Bçvş.","Rifat","KARABULUT","1982-L-3","28.04.2011","09.08.2018","-","Hayır","-",28],["DEP_29",29,"Hv.Per.Asb.Kd.Bçvş.","Nurettin","AŞICI","1982-L-71","15.10.2008","20.04.2017","-","Hayır","-",29],["DEP_30",30,"Hv.Mu.Asb.Kd.Bçvş.","Aziz","BAT","1982-L-179","28.01.2003","11.02.2017","-","Hayır","-",30],["DEP_31",31,"Hv.Per.Asb.Kd.Bçvş.","Yaşar","KABAKCIOĞLU","1982-L-35","06.03.2003","24.12.2016","-","Hayır","-",31],["DEP_32",32,"Hv.P.Asb.Kd.Bçvş.","Tekin","YAKUT","1982-L-62","09.02.2006","17.07.2016","-","Hayır","-",32],["DEP_33",33,"Hv.Ulş.Asb.Kd.Bçvş.","Mehmet","KESKİN","1982-L-27","30.01.2003","13.01.2016","Bozdağ Mezarlığı ÖDEMİŞ-İZMİR","Hayır","-",33],["DEP_34",34,"Hv.P.Asb.Çvş.","Oktay","YÜCEKAN","1982-L-50","17.06.1983","07.12.2015","-","Hayır","-",34],["DEP_35",35,"Hv.Ulş.Asb.Kd.Bçvş.","Ahmet","HATİPOĞLU","1982-L-39","15.02.2007","04.05.2015","-","Hayır","-",35],["DEP_36",36,"Hv.Mu.Asb.Kd.Bçvş.","Hasan Hüseyin","KARASULU","1982-L-12","17.04.2006","07.02.2015","-","Hayır","-",36],["DEP_37",37,"Hv.Svn.Asb.Bçvş.","Sitkı Ata","ÜSTÜN","1982-L-21","31.08.1998","17.07.2014","-","Hayır","-",37],["DEP_38",38,"Hv.Ulş.Asb.Kd.Bçvş.","Aygün","SELÇUK","1982-L-8","23.03.2004","12.11.2013","-","Hayır","-",38],["DEP_39",39,"Hv.Uçk.Bkm.Asb.Kd.Bçvs","Hüseyin GÜROLALKILIÇGİL","-","1982-L-152","31.05.2007","16.07.2013","-","Hayır","-",39],["DEP_40",40,"Hv.Mu.Asb.Kd.Bçvş.","Ismail","TEKEL","1982-L-165","28.01.2005","21.01.2013","-","Hayır","-",40],["DEP_41",41,"Hv.Uçk.Bkm.Asb.Kd.Bçvs","İlhan","KANBOLAT","1982-L-136","16.02.2004","26.10.2012","-","Hayır","-",41],["DEP_42",42,"Hv.Ulş.Asb.Kd.Bçvş.","Yaşar","DURGUT","1982-L-65","02.04.2003","09.02.2012","-","Hayır","-",42],["DEP_43",43,"Hv.ls.Asb.Kd.Bçvş.","Rafet","TOPALOĞLU","1982-L-112","20.02.2008","27.12.2011","-","Hayır","-",43],["DEP_44",44,"Hv.Uçk.Bkm.Asb.Kd.Bçvs","Sinan","ALKIŞ","1982-L-27","16.02.2007","21.06.2011","-","Hayır","-",44],["DEP_45",45,"Hv.Rd.Asb.Kd.Bçvş.","Ahmet","YEŞİLOVA","1982-L-20","31.01.2003","25.07.2010","-","Hayır","-",45],["DEP_46",46,"Hv.Ulş.Asb.Kd.Bçvş.","Enver","KiGO","1982-L-14","07.02.2006","20.09.2009","-","Hayır","-",46],["DEP_47",47,"Hv.Mly.Asb.Kd.Bçvş.","Harun","BELİKIRIK","1982-L-15","16.04.2004","15.06.2008","-","Hayır","-",47],["DEP_48",48,"Hv.Uçk.Bkm.Asb.Kd.Bçvs","Temel","UĞURLU","1982-L-84","08.11.2007","08.11.2007","-","Hayır","-",48],["DEP_49",49,"Hv.lkm.Asb.Kd.Bçvş.","Ahmet","YILMAZ","1982-L-70","16.11.2006","20.10.2006","-","Hayır","-",49],["DEP_50",50,"Hv.Lv.Asb.Kd.Bçvş","Mehmet Cemal","DURAN","1982-L-9","19.08.2002","18.10.2006","-","Hayır","-",50],["DEP_51",51,"Hv.P.Asb.Kd.Bçvş.","Abdulkerim","SEDEFOĞLU","1982-L-23","17.02.2003","30.01.2006","-","Hayır","-",51],["DEP_52",52,"Hv.Per.Asb.Kd.Çvş.","Ramazan","AKALIN","1982-L-58","16.06.1994","03.10.2005","-","Hayır","-",52],["DEP_53",53,"Hv.Svn.Asb.Kd.Bçvş.","Hüseyin","RAHAT","1982-L-23","25.05.2002","25.05.2002","-","Hayır","-",53],["DEP_54",54,"Hv.Uçk.Bkm.Asb.Bçvs","Özer","BİLİCI","1982-L-9","03.12.2001","03.12.2001","-","Hayır","-",54],["DEP_55",55,"Hv.P.Asb.Kd.Bçvş.","Berat","ARIKAN","1982-L-39","12.08.2001","12.08.2001","-","Hayır","-",55],["DEP_56",56,"Hv.Sih.Müht.Asb.Kd.Bçvş.","Ali","KARYAĞDI","1982-L-65","14.05.2001","04.05.2001","-","Hayır","-",56],["DEP_57",57,"Hv.Ulş.Asb.Kd.Çvş.","Hayati","ÇAVDAR","1982-L-6","16.08.1988","08.05.2000","-","Hayır","-",57],["DEP_58",58,"Hv.Slh.Müht.Asb.Bçvş.","Hüseyin","KUTLU","1982-L-16","22.09.1999","22.09.1999","Eskişehir","Evet","ŞEHİT",58],["DEP_59",59,"Hv.Is.Asb.Bçvş.","Ahmet","KULBAKAN","1982-L-27","07.05.1998","06.05.1998","-","Hayır","-",59],["DEP_60",60,"Hv.ls.Asb.Bçvş.","Feyzullah","GÜNAY","1982-L-6","12.09.1997","08.09.1997","-","Hayır","-",60],["DEP_61",61,"Hv.lkm.Asb.Bçvş.","Atila","BAŞ","1982-L-46","25.04.1997","23.04.1997","-","Hayır","-",61],["DEP_62",62,"Hv.Is.Asb.Bçvş.","Kadir","ÇAM","1982-L-32","04.08.1995","27.03.1997","-","Hayır","-",62],["DEP_63",63,"Hv.Mu.Asb.Bçvş","Osman","BEKLER","1982-L-103","19.12.1995","19.12.1995","-","Hayır","-",63],["DEP_64",64,"Hv.Uçk.Bkm.Asb.Bçvş.","Rahmi","BİNAY","1982-L-78","15.11.1995","15.11.1995","-","Hayır","-",64],["DEP_65",65,"Hv.Uçk..Bkm.Asb.Üçvş.","Yalçın","BENEK","1982-L-114","16.05.1990","06.12.1994","-","Hayır","-",65],["DEP_66",66,"Hv.ls.Asb.Bçvş.","Levent","ÜZMEZ","1982-L-42","21.10.1994","21.10.1994","-","Hayır","-",66],["DEP_67",67,"Hv Per.Asb Üçvş","Remzi","SÖNMEZ","1982-L-25","09.03.1989","09.03.1989","-","Hayır","-",67],["DEP_68",68,"Hv Ulş Asb Uçvş","Köksal","OĞUL","1982-L-71","25.11.1988","25.11.1988","-","Hayır","-",68],["DEP_69",69,"HvUçk.Bkm.Asb.Kd.Çvş","Tufan","OĜUZ","1982-L-9","04.07.1988","04.07.1988","-","Hayır","-",69],["DEP_70",70,"Hv Sih.Muht.Asb. Kd.Çvş.","Hakkı","ERSONMEZ","1982-L-11","13.07.1986","13.07.1986","-","Hayır","-",70],["DEP_71",71,"Hv. Ikm.Asb Çvş.","Ramazan Doğan","DOST","1982-L-48","19.03.1986","19.03.1986","-","Hayır","-",71],["DEP_72",72,"Hv.SIh. Müht.Asb.Kd.Çvş","Celal","AKBAŞ","1982-L-7","28.10.1985","28.10.1985","-","Hayır","-",72],["DEP_73",73,"Hv.Per.Asb.ÇvŞ.","Osman","DÜZENLİ","1982-L-39","06.08.1984","05.08.1984","-","Hayır","-",73],["DEP_74",74,"Hv.Is.Asb.Çvş.","Ergin","TUNCER","1982-L-58","19.05.1983","19.05.1983","-","Hayır","-",74],["DEP_75",75,"Dz.Elk.Asb.Kd.Bçvş.","Çetin","KOÇ","1982/22216","-","14.09.2023","Torbalı Yeni Mezarlığı Ada 9 TORBALI-İZMİR","Hayır","-",75],["DEP_76",76,"Hv.P.Astsb.Kd.Bçvş.","Mahmut","TURAN","1982-34","19.02.2017","26.07.2023","Kuşçular Mezarlığı Ada2 URLA-İZMİR","Hayır","-",76],["DEP_77",77,"Hv.İkm.Asb.Kd.Bçvş.","Eren Ergin","ÖZDEMİR","1982-84","16.02.2004","01.02.2026","Polatlı ANKARA","Hayır","-",77],["DEP_78",78,"Hv.Ulş.Asb.Kd.Bçvş.","Hakan","GÖKDEMİR","1982-40","01.09.2017","09.08.2026","Cimşit Mezarlığı ANKARA","Hayır","-",78],["DEP_79",79,"Hv.Mu.Asb.Kd.Bçvş.","Metin","FİDAN","1982-37","20.02.2006","15.02.2025","Salihli Asri Mezarlığı MANİSA","Hayır","-",79],["DEP_80",80,"Hv.Rd.Asb.Kd.Bçvş.","Cazım","HARPUTLU","1982-42","07.04.2015","13.09.2025","-","Hayır","-",80],["DEP_81",81,"Hv.İsth.Asb.Üçvş.","Mehmet","ÇANKAYA","1982-15","04.06.1992","04.06.1992","Fethiye","Hayır","-",81],["DEP_82",82,"Hv.Uçk.Bkm.Tğm.","Ahmet","TURAN","1993-A-14","18.10.1993","18.10.1993","-","Hayır","-",82],["DEP_83",83,"Hv.Rd.Asb.Kd.Bçvş.","Erdoğan","YÜCE","1982-17","05.02.2004","03.05.2026","Seferihisar","Hayır","-",83],["DEP_84",84,"Hv.Per.Üçvş.","Bilgehan","KARAKAYA","1982-34","14.10.1989","14.10.1989","Kayaköy-Fethiye","Hayır","-",84]];
+    depList.forEach(function(row) {
       shDep.appendRow([row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[9], row[10], row[11], new Date()]);
     });
   }
 
-  // 4. YÖNETİM KURULU
+  // 4. YÖNETİM & DENETİM KURULU (Mevcut Sitedeki 15 Üyenin Tamamı)
   var shMgmt = ss.getSheetByName("Yonetim_Kurulu") || ss.insertSheet("Yonetim_Kurulu");
-  if (shMgmt.getLastRow() === 0) {
-    shMgmt.appendRow(["ID", "Kurul Türü", "Görevi", "Adı Soyadı", "Sıra", "Güncellenme"]);
+  if (shMgmt.getLastRow() <= 1) {
+    if (shMgmt.getLastRow() === 0) {
+      shMgmt.appendRow(["ID", "Kurul Türü", "Görevi", "Adı Soyadı", "Sıra", "Güncellenme"]);
+    }
     var mgmtSeed = [
       ["Kurucu Üyeler", "Kurucu Üye", "İsa Tuğrul SAYGIN", 1],
       ["Kurucu Üyeler", "Kurucu Üye", "Abdullah APAK", 2],
@@ -174,8 +156,10 @@ function initAllSheets(ss) {
 
   // 5. RESMİ BELGELER
   var shDocs = ss.getSheetByName("Belgeler") || ss.insertSheet("Belgeler");
-  if (shDocs.getLastRow() === 0) {
-    shDocs.appendRow(["ID", "Başlık", "Kategori", "Dosya URL", "Açıklama", "Sıra", "Güncellenme"]);
+  if (shDocs.getLastRow() <= 1) {
+    if (shDocs.getLastRow() === 0) {
+      shDocs.appendRow(["ID", "Başlık", "Kategori", "Dosya URL", "Açıklama", "Sıra", "Güncellenme"]);
+    }
     shDocs.appendRow([
       "doc_1",
       "Sivil Toplumla İlişkiler Onaylı Güncel Tüzük",
@@ -198,8 +182,10 @@ function initAllSheets(ss) {
 
   // 6. GENEL BİLGİLER & İLETİŞİM
   var shGen = ss.getSheetByName("Genel_Bilgiler") || ss.insertSheet("Genel_Bilgiler");
-  if (shGen.getLastRow() === 0) {
-    shGen.appendRow(["Anahtar", "Değer", "Açıklama"]);
+  if (shGen.getLastRow() <= 1) {
+    if (shGen.getLastRow() === 0) {
+      shGen.appendRow(["Anahtar", "Değer", "Açıklama"]);
+    }
     var genDefaults = [
       ["iban", "TR97 0006 4000 0013 4560 4835 26", "Dernek Banka IBAN"],
       ["bank_name", "Türkiye İş Bankası", "Banka Adı"],
@@ -211,25 +197,19 @@ function initAllSheets(ss) {
       ["derbis_no", "35-087-085", "DERBİS Kütük No"],
       ["tescil_no", "38-087-085", "Tescil No"],
       ["vergi_no", "0012725583", "Vergi No"],
-      ["mersis_no", "0001272558300001", "Mersis No"],
-      ["stat_years", "43+", "Kardeşlik Yılı"],
-      ["stat_members", "500+", "Mezun ve Aile"]
+      ["mersis_no", "0001272558300001", "Mersis No"]
     ];
     genDefaults.forEach(function(row) {
       shGen.appendRow(row);
     });
   }
 
-  // Varsayılan boş 'Sheet1' varsa kaldır
   var defaultSheet = ss.getSheetByName("Sheet1");
   if (defaultSheet && ss.getSheets().length > 1) {
     try { ss.deleteSheet(defaultSheet); } catch(e) {}
   }
 }
 
-// ==========================================
-// CANLI SİTE İÇİN TOPLU PUBLIC VERİ API'SI
-// ==========================================
 function getPublicDataResponse() {
   try {
     var ss = getSpreadsheet();
@@ -244,7 +224,6 @@ function getPublicDataResponse() {
       settings: {}
     };
 
-    // 1. Duyurular
     var shNews = ss.getSheetByName("Duyurular");
     if (shNews && shNews.getLastRow() > 1) {
       var dNews = shNews.getDataRange().getValues();
@@ -267,7 +246,6 @@ function getPublicDataResponse() {
       result.news.sort(function(a, b) { return a.order - b.order; });
     }
 
-    // 2. Faaliyetler
     var shActs = ss.getSheetByName("Faaliyetler");
     if (shActs && shActs.getLastRow() > 1) {
       var dActs = shActs.getDataRange().getValues();
@@ -291,7 +269,6 @@ function getPublicDataResponse() {
       result.activities.sort(function(a, b) { return a.order - b.order; });
     }
 
-    // 3. Vefat Edenler
     var shDep = ss.getSheetByName("Vefat_Edenler");
     if (shDep && shDep.getLastRow() > 1) {
       var dDep = shDep.getDataRange().getValues();
@@ -315,7 +292,6 @@ function getPublicDataResponse() {
       result.departed.sort(function(a, b) { return a.order - b.order; });
     }
 
-    // 4. Yönetim Kurulu
     var shMgmt = ss.getSheetByName("Yonetim_Kurulu");
     if (shMgmt && shMgmt.getLastRow() > 1) {
       var dMgmt = shMgmt.getDataRange().getValues();
@@ -332,7 +308,6 @@ function getPublicDataResponse() {
       result.management.sort(function(a, b) { return a.order - b.order; });
     }
 
-    // 5. Belgeler
     var shDocs = ss.getSheetByName("Belgeler");
     if (shDocs && shDocs.getLastRow() > 1) {
       var dDocs = shDocs.getDataRange().getValues();
@@ -349,7 +324,6 @@ function getPublicDataResponse() {
       }
     }
 
-    // 6. Genel Bilgiler
     var shGen = ss.getSheetByName("Genel_Bilgiler");
     if (shGen && shGen.getLastRow() > 1) {
       var dGen = shGen.getDataRange().getValues();
@@ -369,9 +343,6 @@ function getPublicDataResponse() {
   }
 }
 
-// ==========================================
-// RPC YÖNETİM METOTLARI (ADMIN PANEL İÇİN)
-// ==========================================
 function verifyAdminPassword(pass) {
   if (pass === ADMIN_PASSWORD) {
     return JSON.stringify({ status: "success", message: "Giriş başarılı." });
@@ -561,946 +532,6 @@ function formatDisplayDate(val) {
   return String(val).trim();
 }
 
-// ==========================================
-// SITE-ÖZEL ADMIN PANELİ HTML VE CSS
-// ==========================================
 function renderAdminPanelHtml() {
-  var html = '<!DOCTYPE html>' +
-'<html lang="tr">' +
-'<head>' +
-'  <meta charset="UTF-8">' +
-'  <meta name="viewport" content="width=device-width, initial-scale=1.0">' +
-'  <title>Yönetim Paneli · 1982 Havacılar Derneği</title>' +
-'  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">' +
-'  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">' +
-'  <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">' +
-'  <style>' +
-'    :root {' +
-'      --navy: #0d1b2a; --navy-light: #1b2d42; --navy-dark: #070d14;' +
-'      --gold: #c9a84c; --gold-dark: #a88430; --gold-light: #fdfaf0;' +
-'      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;' +
-'      --radius: 12px; --sidebar-w: 280px;' +
-'    }' +
-'    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Manrope", sans-serif; }' +
-'    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; }' +
-'    .login-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #070d14 0%, #0d1b2a 100%); display: flex; align-items: center; justify-content: center; z-index: 99999; padding: 1.5rem; }' +
-'    .login-box { background: white; border-radius: 20px; padding: 2.5rem; max-width: 440px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,0.4); text-align: center; border-top: 6px solid var(--gold); }' +
-'    .login-crest { width: 72px; height: 72px; background: var(--navy); color: var(--gold); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1.2rem; border: 3px solid var(--gold); }' +
-'    .login-title { font-size: 1.4rem; font-weight: 800; color: var(--navy); }' +
-'    .login-sub { font-size: 0.85rem; color: var(--muted); margin: 0.4rem 0 1.5rem; line-height: 1.4; }' +
-'    .login-admin-tag { background: #f1f5f9; padding: 0.6rem; border-radius: 8px; font-size: 0.82rem; margin-bottom: 1.2rem; color: #334155; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }' +
-'    .login-input { width: 100%; padding: 0.9rem 1.1rem; border: 2px solid var(--border); border-radius: 10px; font-size: 1rem; margin-bottom: 1rem; }' +
-'    .login-input:focus { outline: none; border-color: var(--navy); }' +
-'    .login-btn { width: 100%; padding: 0.9rem; background: var(--navy); color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; }' +
-'    .login-btn:hover { background: var(--navy-light); }' +
-'    .login-err { color: #dc2626; font-size: 0.85rem; margin-top: 0.8rem; display: none; font-weight: 600; }' +
-'    .app-layout { display: flex; width: 100%; min-height: 100vh; }' +
-'    .sidebar { width: var(--sidebar-w); background: var(--navy); color: white; display: flex; flex-direction: column; flex-shrink: 0; border-right: 3px solid var(--gold); position: sticky; top: 0; height: 100vh; overflow-y: auto; }' +
-'    .brand { padding: 1.8rem 1.4rem; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 0.9rem; }' +
-'    .brand-logo { width: 44px; height: 44px; border-radius: 50%; background: var(--gold); color: var(--navy); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 800; }' +
-'    .brand-text h1 { font-size: 1rem; font-weight: 800; color: white; line-height: 1.2; }' +
-'    .brand-text span { font-size: 0.72rem; color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }' +
-'    .nav-tabs { list-style: none; padding: 1.2rem 0.8rem; flex: 1; display: flex; flex-direction: column; gap: 0.35rem; }' +
-'    .nav-item { display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1rem; border-radius: 8px; color: #cbd5e1; text-decoration: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; }' +
-'    .nav-item i { width: 20px; font-size: 1.05rem; text-align: center; }' +
-'    .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }' +
-'    .nav-item.active { background: var(--gold); color: var(--navy); font-weight: 800; }' +
-'    .nav-item.active i { color: var(--navy); }' +
-'    .sidebar-footer { padding: 1.2rem; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; }' +
-'    .site-link { color: var(--gold); text-decoration: none; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 0.4rem; }' +
-'    .logout-btn { background: rgba(255,255,255,0.1); border: none; color: white; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }' +
-'    .content-area { flex: 1; padding: 2.2rem; overflow-y: auto; max-width: 1200px; margin: 0 auto; }' +
-'    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }' +
-'    .panel-title h2 { font-size: 1.6rem; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: 0.7rem; }' +
-'    .panel-title p { font-size: 0.88rem; color: var(--muted); margin-top: 0.2rem; }' +
-'    .btn-create { background: var(--navy); color: white; padding: 0.75rem 1.4rem; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; }' +
-'    .btn-create:hover { background: var(--navy-light); }' +
-'    .search-filter-bar { display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: center; flex-wrap: wrap; }' +
-'    .search-box { flex: 1; min-width: 260px; position: relative; }' +
-'    .search-box i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); }' +
-'    .search-box input { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.9rem; }' +
-'    .search-box input:focus { outline: none; border-color: var(--navy); }' +
-'    .data-table-card { background: white; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.03); overflow: hidden; }' +
-'    .cms-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem; }' +
-'    .cms-table th { background: #f8fafc; padding: 1rem 1.2rem; font-weight: 700; color: var(--navy); border-bottom: 2px solid var(--border); }' +
-'    .cms-table td { padding: 1rem 1.2rem; border-bottom: 1px solid var(--border); color: #334155; vertical-align: middle; }' +
-'    .cms-table tr:hover { background: #fdfdfd; }' +
-'    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; display: inline-block; }' +
-'    .badge-pub { background: #dcfce7; color: #166534; }' +
-'    .badge-draft { background: #fef3c7; color: #92400e; }' +
-'    .badge-sehit { background: #fee2e2; color: #991b1b; font-weight: 800; border: 1px solid #fecaca; }' +
-'    .action-btns { display: flex; gap: 0.4rem; justify-content: flex-end; }' +
-'    .btn-act { padding: 0.45rem 0.8rem; border-radius: 6px; border: 1px solid var(--border); background: white; cursor: pointer; font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; }' +
-'    .btn-act:hover { background: #f1f5f9; }' +
-'    .btn-act.danger { color: #dc2626; border-color: #fecaca; }' +
-'    .btn-act.danger:hover { background: #fee2e2; }' +
-'    .modal-overlay { position: fixed; inset: 0; background: rgba(13,27,42,0.7); display: none; align-items: center; justify-content: center; z-index: 10000; padding: 1.5rem; overflow-y: auto; }' +
-'    .modal-card { background: white; border-radius: 16px; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; padding: 2.2rem; box-shadow: 0 20px 60px rgba(0,0,0,0.3); position: relative; }' +
-'    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }' +
-'    .modal-header h3 { font-size: 1.3rem; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: 0.6rem; }' +
-'    .modal-close { background: none; border: none; font-size: 1.4rem; color: var(--muted); cursor: pointer; }' +
-'    .form-group { margin-bottom: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }' +
-'    .form-group label { font-size: 0.85rem; font-weight: 700; color: #1e293b; }' +
-'    .form-control { padding: 0.75rem 0.9rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.92rem; }' +
-'    .form-control:focus { outline: none; border-color: var(--navy); }' +
-'    .form-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }' +
-'    .form-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }' +
-'    .modal-footer { display: flex; justify-content: flex-end; gap: 0.8rem; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.2rem; }' +
-'    .btn-cancel { background: #f1f5f9; border: 1px solid var(--border); color: #334155; padding: 0.75rem 1.4rem; border-radius: 8px; font-weight: 700; cursor: pointer; }' +
-'    .btn-save { background: var(--navy); color: white; border: none; padding: 0.75rem 1.8rem; border-radius: 8px; font-weight: 700; cursor: pointer; }' +
-'    .btn-save:hover { background: var(--navy-light); }' +
-'    .toast-box { position: fixed; bottom: 25px; right: 25px; background: var(--navy); color: white; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); border-left: 5px solid var(--gold); display: none; z-index: 999999; font-size: 0.9rem; font-weight: 600; }' +
-'  </style>' +
-'</head>' +
-'<body>' +
-'  <!-- 1. GİRİŞ MODALİ -->' +
-'  <div class="login-overlay" id="loginScreen">' +
-'    <div class="login-box">' +
-'      <div class="login-crest"><i class="fas fa-plane-departure"></i></div>' +
-'      <h2 class="login-title">Yönetim Paneli</h2>' +
-'      <p class="login-sub">1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği</p>' +
-'      <div class="login-admin-tag">' +
-'        <i class="fas fa-shield-halved" style="color: #16a34a;"></i>' +
-'        Yetkili Girişi: <strong>itsaygin@gmail.com</strong>' +
-'      </div>' +
-'      <input type="password" id="inputPass" class="login-input" placeholder="Yönetici Şifresini Giriniz..." onkeydown="if(event.key===\'Enter\') doLogin()">' +
-'      <button type="button" class="login-btn" id="btnLogin" onclick="doLogin()">' +
-'        <i class="fas fa-lock-open"></i> Güvenli Giriş Yap' +
-'      </button>' +
-'      <div class="login-err" id="loginErrText">Hatalı şifre! Lütfen tekrar deneyiniz.</div>' +
-'    </div>' +
-'  </div>' +
-'  <!-- 2. ANA PANEL DÜZENİ -->' +
-'  <div class="app-layout" id="mainApp" style="display: none;">' +
-'    <!-- YAN MENÜ -->' +
-'    <aside class="sidebar">' +
-'      <div class="brand">' +
-'        <div class="brand-logo">82</div>' +
-'        <div class="brand-text">' +
-'          <h1>1982 HAVACILAR</h1>' +
-'          <span>Yönetim Sistemi</span>' +
-'        </div>' +
-'      </div>' +
-'      <ul class="nav-tabs">' +
-'        <li class="nav-item active" onclick="switchTab(\'news\')">' +
-'          <i class="fas fa-bullhorn"></i><span>Duyurular & Haberler</span>' +
-'        </li>' +
-'        <li class="nav-item" onclick="switchTab(\'activities\')">' +
-'          <i class="fas fa-award"></i><span>Faaliyetlerimiz</span>' +
-'        </li>' +
-'        <li class="nav-item" onclick="switchTab(\'departed\')">' +
-'          <i class="fas fa-star-and-crescent"></i><span>Aramızdan Ayrılanlar</span>' +
-'        </li>' +
-'        <li class="nav-item" onclick="switchTab(\'management\')">' +
-'          <i class="fas fa-users-gear"></i><span>Yönetim & Denetim</span>' +
-'        </li>' +
-'        <li class="nav-item" onclick="switchTab(\'documents\')">' +
-'          <i class="fas fa-file-pdf"></i><span>Resmi Belgeler & Tüzük</span>' +
-'        </li>' +
-'        <li class="nav-item" onclick="switchTab(\'settings\')">' +
-'          <i class="fas fa-building-columns"></i><span>Bağış & İletişim</span>' +
-'        </li>' +
-'      </ul>' +
-'      <div class="sidebar-footer">' +
-'        <a href="https://1982havacilar.org.tr/" target="_blank" class="site-link">' +
-'          <i class="fas fa-external-link-alt"></i> Canlı Siteyi Aç' +
-'        </a>' +
-'        <button class="logout-btn" onclick="doLogout()"><i class="fas fa-right-from-bracket"></i> Çıkış</button>' +
-'      </div>' +
-'    </aside>' +
-'    <!-- İÇERİK BÖLÜMÜ -->' +
-'    <main class="content-area">' +
-'      <!-- TAB 1: DUYURULAR -->' +
-'      <section id="tab-news" class="tab-pane">' +
-'        <div class="panel-head">' +
-'          <div class="panel-title">' +
-'            <h2><i class="fas fa-bullhorn" style="color: var(--gold);"></i> Duyurular ve Haberler</h2>' +
-'            <p>Canlı web sitenizde yayınlanacak resmi duyuru, toplantı ve haberleri buradan yönetebilirsiniz.</p>' +
-'          </div>' +
-'          <button class="btn-create" onclick="openNewsModal()"><i class="fas fa-plus"></i> Yeni Duyuru Ekle</button>' +
-'        </div>' +
-'        <div class="search-filter-bar">' +
-'          <div class="search-box">' +
-'            <i class="fas fa-search"></i>' +
-'            <input type="text" id="searchNews" placeholder="Duyuru başlığı veya içerikte ara..." oninput="filterNews()">' +
-'          </div>' +
-'        </div>' +
-'        <div class="data-table-card">' +
-'          <table class="cms-table">' +
-'            <thead>' +
-'              <tr><th>Başlık</th><th>Kategori</th><th>Tarih</th><th>Ana Sayfa</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr>' +
-'            </thead>' +
-'            <tbody id="newsTableBody"><tr><td colspan="6" style="text-align:center;">Yükleniyor...</td></tr></tbody>' +
-'          </table>' +
-'        </div>' +
-'      </section>' +
-'      <!-- TAB 2: FAALİYETLER -->' +
-'      <section id="tab-activities" class="tab-pane" style="display: none;">' +
-'        <div class="panel-head">' +
-'          <div class="panel-title">' +
-'            <h2><i class="fas fa-award" style="color: var(--gold);"></i> Faaliyetlerimiz</h2>' +
-'            <p>TEV bursları, afet destekleri, lokma hayrı, devre buluşmaları ve diğer sosyal faaliyetlerinizi yönetin.</p>' +
-'          </div>' +
-'          <button class="btn-create" onclick="openActivityModal()"><i class="fas fa-plus"></i> Yeni Faaliyet Ekle</button>' +
-'        </div>' +
-'        <div class="search-filter-bar">' +
-'          <div class="search-box">' +
-'            <i class="fas fa-search"></i>' +
-'            <input type="text" id="searchActs" placeholder="Faaliyet ara..." oninput="filterActivities()">' +
-'          </div>' +
-'        </div>' +
-'        <div class="data-table-card">' +
-'          <table class="cms-table">' +
-'            <thead>' +
-'              <tr><th>Faaliyet Adı</th><th>Kategori</th><th>Tarih</th><th>Fotoğraflar</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr>' +
-'            </thead>' +
-'            <tbody id="actsTableBody"><tr><td colspan="6" style="text-align:center;">Yükleniyor...</td></tr></tbody>' +
-'          </table>' +
-'        </div>' +
-'      </section>' +
-'      <!-- TAB 3: ARAMIZDAN AYRILANLAR -->' +
-'      <section id="tab-departed" class="tab-pane" style="display: none;">' +
-'        <div class="panel-head">' +
-'          <div class="panel-title">' +
-'            <h2><i class="fas fa-star-and-crescent" style="color: var(--gold);"></i> Aramızdan Ayrılanlar (84 Kayıt + Şehitlerimiz)</h2>' +
-'            <p>Aramızdan ayrılan devrelerimizin ve şehitlerimizin sicil, vefat tarihi ve kabir yeri kayıtlarını yönetin.</p>' +
-'          </div>' +
-'          <button class="btn-create" onclick="openDepartedModal()"><i class="fas fa-user-plus"></i> Yeni Vefat Kaydı Ekle</button>' +
-'        </div>' +
-'        <div class="search-filter-bar">' +
-'          <div class="search-box">' +
-'            <i class="fas fa-search"></i>' +
-'            <input type="text" id="searchDep" placeholder="İsim, soyisim veya sicil no ile ara..." oninput="filterDeparted()">' +
-'          </div>' +
-'        </div>' +
-'        <div class="data-table-card">' +
-'          <table class="cms-table">' +
-'            <thead>' +
-'              <tr><th>No</th><th>Sınıf / Rütbe</th><th>Adı Soyadı</th><th>Sicil No</th><th>Vefat Tarihi</th><th>Defin Yeri</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr>' +
-'            </thead>' +
-'            <tbody id="depTableBody"><tr><td colspan="8" style="text-align:center;">Yükleniyor...</td></tr></tbody>' +
-'          </table>' +
-'        </div>' +
-'      </section>' +
-'      <!-- TAB 4: YÖNETİM & DENETİM -->' +
-'      <section id="tab-management" class="tab-pane" style="display: none;">' +
-'        <div class="panel-head">' +
-'          <div class="panel-title">' +
-'            <h2><i class="fas fa-users-gear" style="color: var(--gold);"></i> Yönetim & Denetim Kurulu</h2>' +
-'            <p>Kurucu üyeler, Yönetim Kurulu ve Denetim Kurulu üyelerinin görev ve isimlerini güncelleyin.</p>' +
-'          </div>' +
-'          <button class="btn-create" onclick="openManagementModal()"><i class="fas fa-plus"></i> Yeni Üye Ekle</button>' +
-'        </div>' +
-'        <div class="data-table-card">' +
-'          <table class="cms-table">' +
-'            <thead>' +
-'              <tr><th>Kurul</th><th>Görevi</th><th>Adı Soyadı</th><th>Sıra</th><th style="text-align: right;">İşlemler</th></tr>' +
-'            </thead>' +
-'            <tbody id="mgmtTableBody"><tr><td colspan="5" style="text-align:center;">Yükleniyor...</td></tr></tbody>' +
-'          </table>' +
-'        </div>' +
-'      </section>' +
-'      <!-- TAB 5: BELGELER & TÜZÜK -->' +
-'      <section id="tab-documents" class="tab-pane" style="display: none;">' +
-'        <div class="panel-head">' +
-'          <div class="panel-title">' +
-'            <h2><i class="fas fa-file-pdf" style="color: var(--gold);"></i> Resmi Belgeler & Tüzük</h2>' +
-'            <p>Sitede yer alan Güncel Tüzük PDF\'i ve Resmi Üyelik Kayıt Formu PDF\'lerini güncelleyin.</p>' +
-'          </div>' +
-'          <button class="btn-create" onclick="openDocModal()"><i class="fas fa-upload"></i> Yeni Belge Ekle</button>' +
-'        </div>' +
-'        <div class="data-table-card">' +
-'          <table class="cms-table">' +
-'            <thead>' +
-'              <tr><th>Belge Başlığı</th><th>Sayfa</th><th>Dosya Bağlantısı</th><th>Açıklama</th><th style="text-align: right;">İşlemler</th></tr>' +
-'            </thead>' +
-'            <tbody id="docsTableBody"><tr><td colspan="5" style="text-align:center;">Yükleniyor...</td></tr></tbody>' +
-'          </table>' +
-'        </div>' +
-'      </section>' +
-'      <!-- TAB 6: BAĞIŞ & İLETİŞİM BİLGİLERİ -->' +
-'      <section id="tab-settings" class="tab-pane" style="display: none;">' +
-'        <div class="panel-head">' +
-'          <div class="panel-title">' +
-'            <h2><i class="fas fa-building-columns" style="color: var(--gold);"></i> Bağış, İletişim ve Künye Bilgileri</h2>' +
-'            <p>Sitede yer alan banka IBAN bilgileri, telefon, adres, e-posta ve resmi DERBİS künye kayıtlarını güncelleyin.</p>' +
-'          </div>' +
-'          <button class="btn-create" onclick="saveSettingsForm()"><i class="fas fa-save"></i> Değişiklikleri Kaydet</button>' +
-'        </div>' +
-'        <div class="data-table-card" style="padding: 2rem;">' +
-'          <form id="settingsForm">' +
-'            <h3 style="color:var(--navy); font-size:1.1rem; margin-bottom:1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem;">' +
-'              <i class="fas fa-hand-holding-dollar" style="color:var(--gold);"></i> Banka ve Bağış Bilgileri' +
-'            </h3>' +
-'            <div class="form-grid-2">' +
-'              <div class="form-group"><label>Banka Adı</label><input type="text" id="set_bank_name" class="form-control" placeholder="Türkiye İş Bankası"></div>' +
-'              <div class="form-group"><label>IBAN Numarası</label><input type="text" id="set_iban" class="form-control" placeholder="TR97 0006 4000..."></div>' +
-'            </div>' +
-'            <div class="form-grid-2">' +
-'              <div class="form-group"><label>Hesap Sahibi (Alıcı Adı)</label><input type="text" id="set_iban_receiver" class="form-control" placeholder="1982 Mezunu Havacılar Derneği"></div>' +
-'              <div class="form-group"><label>Bağış Açıklama Notu</label><input type="text" id="set_iban_note" class="form-control" placeholder="bağış"></div>' +
-'            </div>' +
-'            <h3 style="color:var(--navy); font-size:1.1rem; margin: 2rem 0 1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem;">' +
-'              <i class="fas fa-address-book" style="color:var(--gold);"></i> İletişim Bilgileri' +
-'            </h3>' +
-'            <div class="form-grid-2">' +
-'              <div class="form-group"><label>Dernek Telefonu</label><input type="text" id="set_phone" class="form-control" placeholder="0-505-825 10 21"></div>' +
-'              <div class="form-group"><label>Resmi E-Posta</label><input type="text" id="set_email" class="form-control" placeholder="bilgi@1982havacilar.org.tr"></div>' +
-'            </div>' +
-'            <div class="form-group"><label>Dernek Merkezi Adresi</label><textarea id="set_address" class="form-control" rows="2" placeholder="Atıfbey Mah. Lozan Cad..."></textarea></div>' +
-'            <h3 style="color:var(--navy); font-size:1.1rem; margin: 2rem 0 1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem;">' +
-'              <i class="fas fa-id-card" style="color:var(--gold);"></i> Kurumsal Künye (Resmi Numaralar)' +
-'            </h3>' +
-'            <div class="form-grid-2">' +
-'              <div class="form-group"><label>DERBİS Kütük No</label><input type="text" id="set_derbis_no" class="form-control" placeholder="35-087-085"></div>' +
-'              <div class="form-group"><label>Tescil No</label><input type="text" id="set_tescil_no" class="form-control" placeholder="38-087-085"></div>' +
-'            </div>' +
-'            <div class="form-grid-2">' +
-'              <div class="form-group"><label>Vergi Numarası</label><input type="text" id="set_vergi_no" class="form-control" placeholder="0012725583"></div>' +
-'              <div class="form-group"><label>Mersis Numarası</label><input type="text" id="set_mersis_no" class="form-control" placeholder="0001272558300001"></div>' +
-'            </div>' +
-'            <h3 style="color:var(--navy); font-size:1.1rem; margin: 2rem 0 1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem;">' +
-'              <i class="fas fa-chart-simple" style="color:var(--gold);"></i> Ana Sayfa Sayaçları' +
-'            </h3>' +
-'            <div class="form-grid-2">' +
-'              <div class="form-group"><label>Kardeşlik Yılı Sayacı (Örn: 43+)</label><input type="text" id="set_stat_years" class="form-control" placeholder="43+"></div>' +
-'              <div class="form-group"><label>Mezun ve Aile Sayacı (Örn: 500+)</label><input type="text" id="set_stat_members" class="form-control" placeholder="500+"></div>' +
-'            </div>' +
-'          </form>' +
-'        </div>' +
-'      </section>' +
-'    </main>' +
-'  </div>' +
-'  <!-- MODAL: DUYURU -->' +
-'  <div class="modal-overlay" id="modalNews">' +
-'    <div class="modal-card">' +
-'      <div class="modal-header"><h3 id="newsModalTitle"><i class="fas fa-bullhorn"></i> Duyuru Düzenle</h3><button class="modal-close" onclick="closeModal(\'modalNews\')">&times;</button></div>' +
-'      <input type="hidden" id="newsId">' +
-'      <div class="form-group"><label>Duyuru Başlığı *</label><input type="text" id="newsTitle" class="form-control" placeholder="Duyuru başlığını yazınız..."></div>' +
-'      <div class="form-grid-3">' +
-'        <div class="form-group"><label>Kategori / Rozet</label><input type="text" id="newsCategory" class="form-control" placeholder="Genel Kurul, Taziye, Önemli..."></div>' +
-'        <div class="form-group"><label>Duyuru Tarihi</label><input type="date" id="newsDate" class="form-control"></div>' +
-'        <div class="form-group"><label>Ana Sayfada Göster</label><select id="newsShowHome" class="form-control"><option value="Evet">Evet</option><option value="Hayır">Hayır</option></select></div>' +
-'      </div>' +
-'      <div class="form-group"><label>Duyuru Metni / İçeriği</label><div id="newsQuill" style="height: 180px; background: white;"></div></div>' +
-'      <div class="form-grid-2">' +
-'        <div class="form-group"><label>Kapak Görseli URL</label><input type="text" id="newsCover" class="form-control" placeholder="https://..."></div>' +
-'        <div class="form-group"><label>Yayın Durumu</label><select id="newsStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak</option></select></div>' +
-'      </div>' +
-'      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal(\'modalNews\')">İptal</button><button type="button" class="btn-save" onclick="saveNewsRecord()"><i class="fas fa-check"></i> Kaydet</button></div>' +
-'    </div>' +
-'  </div>' +
-'  <!-- MODAL: FAALİYET -->' +
-'  <div class="modal-overlay" id="modalActivity">' +
-'    <div class="modal-card">' +
-'      <div class="modal-header"><h3 id="actModalTitle"><i class="fas fa-award"></i> Faaliyet Düzenle</h3><button class="modal-close" onclick="closeModal(\'modalActivity\')">&times;</button></div>' +
-'      <input type="hidden" id="actId">' +
-'      <div class="form-group"><label>Faaliyet Başlığı *</label><input type="text" id="actTitle" class="form-control" placeholder="Örn: 2025 Yılı TEV Eğitim Bursları..."></div>' +
-'      <div class="form-grid-3">' +
-'        <div class="form-group"><label>Faaliyet Kategorisi</label><select id="actCategory" class="form-control"><option value="Eğitime Destek">Eğitime Destek (TEV Bursu)</option><option value="Afet Dayanışması">Afet Dayanışması</option><option value="Medikal & Ayni Yardım">Medikal & Ayni Yardım</option><option value="Şehitlerimizi Anma / Lokma">Şehitlerimizi Anma / Lokma</option><option value="Devre Buluşmaları">Devre Buluşmaları</option><option value="Genel Faaliyet">Genel Faaliyet</option></select></div>' +
-'        <div class="form-group"><label>Faaliyet Tarihi / Yılı</label><input type="text" id="actDate" class="form-control" placeholder="Örn: 2024-2025 veya 25.10.2024"></div>' +
-'        <div class="form-group"><label>Yayın Durumu</label><select id="actStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak</option></select></div>' +
-'      </div>' +
-'      <div class="form-group"><label>Kısa Özet (Kartta Çıkacak Yazı)</label><textarea id="actSummary" class="form-control" rows="2" placeholder="Faaliyetin kısa tanıtımı..."></textarea></div>' +
-'      <div class="form-group"><label>Detaylı Açıklama</label><div id="actQuill" style="height: 180px; background: white;"></div></div>' +
-'      <div class="form-group"><label>Fotoğraf Galerisi URL\'leri (Her satıra bir link)</label><textarea id="actPhotos" class="form-control" rows="3" placeholder="https://..."></textarea></div>' +
-'      <div class="form-group"><label>YouTube Video Bağlantısı</label><input type="text" id="actVideo" class="form-control" placeholder="https://www.youtube.com/watch?v=..."></div>' +
-'      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal(\'modalActivity\')">İptal</button><button type="button" class="btn-save" onclick="saveActivityRecord()"><i class="fas fa-check"></i> Kaydet</button></div>' +
-'    </div>' +
-'  </div>' +
-'  <!-- MODAL: VEFAT KAYDI -->' +
-'  <div class="modal-overlay" id="modalDeparted">' +
-'    <div class="modal-card">' +
-'      <div class="modal-header"><h3 id="depModalTitle"><i class="fas fa-star-and-crescent"></i> Vefat Kaydı Düzenle</h3><button class="modal-close" onclick="closeModal(\'modalDeparted\')">&times;</button></div>' +
-'      <input type="hidden" id="depId">' +
-'      <div class="form-grid-3">' +
-'        <div class="form-group"><label>Sıra No</label><input type="number" id="depNo" class="form-control"></div>' +
-'        <div class="form-group"><label>Sınıf / Rütbe *</label><input type="text" id="depRank" class="form-control" placeholder="Örn: Hv.P.Asb.Kd.Bçvş."></div>' +
-'        <div class="form-group"><label>Sicil Numarası *</label><input type="text" id="depSicil" class="form-control" placeholder="Örn: 1982-L-48"></div>' +
-'      </div>' +
-'      <div class="form-grid-2">' +
-'        <div class="form-group"><label>Adı *</label><input type="text" id="depName" class="form-control" placeholder="Adı..."></div>' +
-'        <div class="form-group"><label>Soyadı *</label><input type="text" id="depSurname" class="form-control" placeholder="Soyadı..."></div>' +
-'      </div>' +
-'      <div class="form-grid-3">' +
-'        <div class="form-group"><label>Ayrılış Tarihi</label><input type="text" id="depLeft" class="form-control" placeholder="GG.AA.YYYY"></div>' +
-'        <div class="form-group"><label>Vefat Tarihi *</label><input type="text" id="depDied" class="form-control" placeholder="GG.AA.YYYY"></div>' +
-'        <div class="form-group"><label>Şehit Mi?</label><select id="depSehit" class="form-control"><option value="Hayır">Hayır</option><option value="Evet">Evet (Şehit)</option></select></div>' +
-'      </div>' +
-'      <div class="form-group"><label>Defin Yeri / Mezarlık</label><input type="text" id="depBurial" class="form-control" placeholder="Örn: Asri Mezarlık Eskişehir"></div>' +
-'      <div class="form-group"><label>Özel Not / Anma</label><input type="text" id="depNote" class="form-control" placeholder="Varsa özel not..."></div>' +
-'      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal(\'modalDeparted\')">İptal</button><button type="button" class="btn-save" onclick="saveDepartedRecord()"><i class="fas fa-check"></i> Kaydet</button></div>' +
-'    </div>' +
-'  </div>' +
-'  <!-- MODAL: YÖNETİM KURULU -->' +
-'  <div class="modal-overlay" id="modalManagement">' +
-'    <div class="modal-card">' +
-'      <div class="modal-header"><h3 id="mgmtModalTitle"><i class="fas fa-user-tie"></i> Kurul Üyesi Düzenle</h3><button class="modal-close" onclick="closeModal(\'modalManagement\')">&times;</button></div>' +
-'      <input type="hidden" id="mgmtId">' +
-'      <div class="form-grid-2">' +
-'        <div class="form-group"><label>Kurul Türü</label><select id="mgmtBoardType" class="form-control"><option value="Yönetim Kurulu">Yönetim Kurulu (Asil)</option><option value="Denetim Kurulu">Denetim Kurulu</option><option value="Kurucu Üyeler">Kurucu Üyeler</option></select></div>' +
-'        <div class="form-group"><label>Görevi</label><input type="text" id="mgmtRole" class="form-control" placeholder="Başkan, Sayman..."></div>' +
-'      </div>' +
-'      <div class="form-grid-2">' +
-'        <div class="form-group"><label>Adı Soyadı *</label><input type="text" id="mgmtName" class="form-control" placeholder="Ad Soyad..."></div>' +
-'        <div class="form-group"><label>Gösterim Sırası</label><input type="number" id="mgmtOrder" class="form-control" value="10"></div>' +
-'      </div>' +
-'      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal(\'modalManagement\')">İptal</button><button type="button" class="btn-save" onclick="saveManagementRecord()"><i class="fas fa-check"></i> Kaydet</button></div>' +
-'    </div>' +
-'  </div>' +
-'  <!-- MODAL: BELGELER -->' +
-'  <div class="modal-overlay" id="modalDocument">' +
-'    <div class="modal-card">' +
-'      <div class="modal-header"><h3 id="docModalTitle"><i class="fas fa-file-pdf"></i> Belge Düzenle</h3><button class="modal-close" onclick="closeModal(\'modalDocument\')">&times;</button></div>' +
-'      <input type="hidden" id="docId">' +
-'      <div class="form-group"><label>Belge Başlığı *</label><input type="text" id="docTitle" class="form-control" placeholder="Örn: Güncel Tüzük Dosyası"></div>' +
-'      <div class="form-grid-2">' +
-'        <div class="form-group"><label>Görüntüleneceği Sayfa</label><select id="docCategory" class="form-control"><option value="tuzuk">Tüzük Sayfası (bylaws.html)</option><option value="uyelik">Üyelik Sayfası (membership.html)</option><option value="diger">Diğer Resmi Belgeler</option></select></div>' +
-'        <div class="form-group"><label>Dosya Bağlantısı</label><input type="text" id="docUrl" class="form-control" placeholder="/belgeler/...pdf veya https://..."></div>' +
-'      </div>' +
-'      <div class="form-group"><label>Belge Açıklaması</label><textarea id="docDescription" class="form-control" rows="2" placeholder="Belge hakkında açıklama..."></textarea></div>' +
-'      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal(\'modalDocument\')">İptal</button><button type="button" class="btn-save" onclick="saveDocumentRecord()"><i class="fas fa-check"></i> Kaydet</button></div>' +
-'    </div>' +
-'  </div>' +
-'  <div class="toast-box" id="toast"></div>' +
-'  <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>' +
-'  <script>' +
-'    var currentAdminKey = sessionStorage.getItem("havacilar_adm_session") || "";' +
-'    var fullData = { news: [], activities: [], departed: [], management: [], documents: [], settings: [] };' +
-'    var newsQuillEditor = null;' +
-'    var actQuillEditor = null;' +
-'    function checkSession() {' +
-'      if (currentAdminKey) {' +
-'        document.getElementById("loginScreen").style.display = "none";' +
-'        document.getElementById("mainApp").style.display = "flex";' +
-'        initQuill();' +
-'        loadAllAdminData();' +
-'      } else {' +
-'        document.getElementById("loginScreen").style.display = "flex";' +
-'        document.getElementById("mainApp").style.display = "none";' +
-'      }' +
-'    }' +
-'    function doLogin() {' +
-'      var pass = document.getElementById("inputPass").value.trim();' +
-'      var errEl = document.getElementById("loginErrText");' +
-'      var btn = document.getElementById("btnLogin");' +
-'      if (!pass) { errEl.textContent = "Lütfen şifrenizi giriniz."; errEl.style.display = "block"; return; }' +
-'      errEl.style.display = "none";' +
-'      btn.disabled = true;' +
-'      btn.innerHTML = \'<i class="fas fa-spinner fa-spin"></i> Giriş Yapılıyor...\';' +
-'      google.script.run' +
-'        .withSuccessHandler(function(resStr) {' +
-'          btn.disabled = false;' +
-'          btn.innerHTML = \'<i class="fas fa-lock-open"></i> Güvenli Giriş Yap\';' +
-'          var res = JSON.parse(resStr);' +
-'          if (res.status === "success") {' +
-'            currentAdminKey = pass;' +
-'            sessionStorage.setItem("havacilar_adm_session", pass);' +
-'            checkSession();' +
-'          } else {' +
-'            errEl.textContent = res.message || "Hatalı şifre!";' +
-'            errEl.style.display = "block";' +
-'          }' +
-'        })' +
-'        .withFailureHandler(function(err) {' +
-'          btn.disabled = false;' +
-'          btn.innerHTML = \'<i class="fas fa-lock-open"></i> Güvenli Giriş Yap\';' +
-'          errEl.textContent = "Bağlantı hatası: " + err.toString();' +
-'          errEl.style.display = "block";' +
-'        })' +
-'        .verifyAdminPassword(pass);' +
-'    }' +
-'    function doLogout() {' +
-'      sessionStorage.removeItem("havacilar_adm_session");' +
-'      currentAdminKey = "";' +
-'      checkSession();' +
-'    }' +
-'    function initQuill() {' +
-'      if (!newsQuillEditor) { newsQuillEditor = new Quill("#newsQuill", { theme: "snow", placeholder: "Duyuru metnini yazınız..." }); }' +
-'      if (!actQuillEditor) { actQuillEditor = new Quill("#actQuill", { theme: "snow", placeholder: "Faaliyet detaylarını yazınız..." }); }' +
-'    }' +
-'    function switchTab(tabId) {' +
-'      document.querySelectorAll(".tab-pane").forEach(function(p) { p.style.display = "none"; });' +
-'      document.querySelectorAll(".nav-item").forEach(function(i) { i.classList.remove("active"); });' +
-'      var targetPane = document.getElementById("tab-" + tabId);' +
-'      if (targetPane) targetPane.style.display = "block";' +
-'      var navItems = document.querySelectorAll(".nav-item");' +
-'      var map = { "news": 0, "activities": 1, "departed": 2, "management": 3, "documents": 4, "settings": 5 };' +
-'      if (map[tabId] !== undefined && navItems[map[tabId]]) navItems[map[tabId]].classList.add("active");' +
-'    }' +
-'    function loadAllAdminData() {' +
-'      showToast("Veriler güncelleniyor...", "info");' +
-'      google.script.run' +
-'        .withSuccessHandler(function(resStr) {' +
-'          var res = JSON.parse(resStr);' +
-'          if (res.status === "success") {' +
-'            fullData = res.data;' +
-'            renderAllTables();' +
-'            populateSettingsForm();' +
-'            showToast("Veriler hazır! ✓", "success");' +
-'          } else {' +
-'            showToast("Hata: " + res.message, "error");' +
-'          }' +
-'        })' +
-'        .withFailureHandler(function(err) {' +
-'          showToast("Bağlantı hatası: " + err.toString(), "error");' +
-'        })' +
-'        .getAdminFullData(currentAdminKey);' +
-'    }' +
-'    function renderAllTables() {' +
-'      renderNewsTable(fullData.news);' +
-'      renderActsTable(fullData.activities);' +
-'      renderDepTable(fullData.departed);' +
-'      renderMgmtTable(fullData.management);' +
-'      renderDocsTable(fullData.documents);' +
-'    }' +
-'    function renderNewsTable(items) {' +
-'      var tbody = document.getElementById("newsTableBody");' +
-'      if (!items || !items.length) {' +
-'        tbody.innerHTML = \'<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>\';' +
-'        return;' +
-'      }' +
-'      tbody.innerHTML = items.map(function(item, idx) {' +
-'        var isPub = (item["Durum"] === "Yayınlandı");' +
-'        var badge = isPub ? \'<span class="badge badge-pub">Yayında</span>\' : \'<span class="badge badge-draft">Taslak</span>\';' +
-'        var homeBadge = (item["Ana Sayfada Göster"] === "Evet") ? \'<span style="color:#16a34a; font-weight:700;"><i class="fas fa-check"></i> Evet</span>\' : \'<span style="color:var(--muted);">Hayır</span>\';' +
-'        return \'<tr>\' +' +
-'          \'<td><strong>\' + escapeHtml(item["Başlık"]) + \'</strong></td>\' +' +
-'          \'<td>\' + escapeHtml(item["Kategori"] || "-") + \'</td>\' +' +
-'          \'<td>\' + (item["Tarih_display"] || item["Tarih"] || "-") + \'</td>\' +' +
-'          \'<td>\' + homeBadge + \'</td>\' +' +
-'          \'<td>\' + badge + \'</td>\' +' +
-'          \'<td style="text-align: right;">\' +' +
-'            \'<div class="action-btns">\' +' +
-'              \'<button class="btn-act" onclick="editNews(\' + idx + \')"><i class="fas fa-edit"></i> Düzenle</button>\' +' +
-'              \'<button class="btn-act danger" onclick="deleteRecordItem(\\\'Duyurular\\\', \\\'\' + item["ID"] + \'\\\')"><i class="fas fa-trash"></i></button>\' +' +
-'            \'</div>\' +' +
-'          \'</td>\' +' +
-'        \'</tr>\';' +
-'      }).join("");' +
-'    }' +
-'    function renderActsTable(items) {' +
-'      var tbody = document.getElementById("actsTableBody");' +
-'      if (!items || !items.length) {' +
-'        tbody.innerHTML = \'<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>\';' +
-'        return;' +
-'      }' +
-'      tbody.innerHTML = items.map(function(item, idx) {' +
-'        var isPub = (item["Durum"] === "Yayınlandı");' +
-'        var badge = isPub ? \'<span class="badge badge-pub">Yayında</span>\' : \'<span class="badge badge-draft">Taslak</span>\';' +
-'        var photoCount = String(item["Fotoğraflar"] || "").split(/[\\n,]+/).filter(Boolean).length;' +
-'        return \'<tr>\' +' +
-'          \'<td><strong>\' + escapeHtml(item["Başlık"]) + \'</strong></td>\' +' +
-'          \'<td><span class="badge" style="background:#f1f5f9; color:var(--navy);">\' + escapeHtml(item["Kategori"] || "-") + \'</span></td>\' +' +
-'          \'<td>\' + escapeHtml(item["Tarih"] || "-") + \'</td>\' +' +
-'          \'<td>\' + (photoCount > 0 ? photoCount + " Fotoğraf" : "-") + \'</td>\' +' +
-'          \'<td>\' + badge + \'</td>\' +' +
-'          \'<td style="text-align: right;">\' +' +
-'            \'<div class="action-btns">\' +' +
-'              \'<button class="btn-act" onclick="editActivity(\' + idx + \')"><i class="fas fa-edit"></i> Düzenle</button>\' +' +
-'              \'<button class="btn-act danger" onclick="deleteRecordItem(\\\'Faaliyetler\\\', \\\'\' + item["ID"] + \'\\\')"><i class="fas fa-trash"></i></button>\' +' +
-'            \'</div>\' +' +
-'          \'</td>\' +' +
-'        \'</tr>\';' +
-'      }).join("");' +
-'    }' +
-'    function renderDepTable(items) {' +
-'      var tbody = document.getElementById("depTableBody");' +
-'      if (!items || !items.length) {' +
-'        tbody.innerHTML = \'<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>\';' +
-'        return;' +
-'      }' +
-'      tbody.innerHTML = items.map(function(item, idx) {' +
-'        var isSehit = (item["Şehit"] === "Evet");' +
-'        var statusBadge = isSehit ? \'<span class="badge badge-sehit"><i class="fas fa-star-and-crescent"></i> ŞEHİT</span>\' : \'<span style="color:var(--muted); font-size:0.8rem;">Vefat</span>\';' +
-'        return \'<tr>\' +' +
-'          \'<td><strong>\' + (item["No"] || (idx + 1)) + \'</strong></td>\' +' +
-'          \'<td>\' + escapeHtml(item["Rütbe / Sınıf"] || "-") + \'</td>\' +' +
-'          \'<td><strong>\' + escapeHtml(item["Adı"]) + " " + escapeHtml(item["Soyadı"]) + \'</strong></td>\' +' +
-'          \'<td><code>\' + escapeHtml(item["Sicil No"] || "-") + \'</code></td>\' +' +
-'          \'<td>\' + escapeHtml(item["Vefat Tarihi"] || "-") + \'</td>\' +' +
-'          \'<td>\' + escapeHtml(item["Defin Yeri"] || "-") + \'</td>\' +' +
-'          \'<td>\' + statusBadge + \'</td>\' +' +
-'          \'<td style="text-align: right;">\' +' +
-'            \'<div class="action-btns">\' +' +
-'              \'<button class="btn-act" onclick="editDeparted(\' + idx + \')"><i class="fas fa-edit"></i> Düzenle</button>\' +' +
-'              \'<button class="btn-act danger" onclick="deleteRecordItem(\\\'Vefat_Edenler\\\', \\\'\' + item["ID"] + \'\\\')"><i class="fas fa-trash"></i></button>\' +' +
-'            \'</div>\' +' +
-'          \'</td>\' +' +
-'        \'</tr>\';' +
-'      }).join("");' +
-'    }' +
-'    function renderMgmtTable(items) {' +
-'      var tbody = document.getElementById("mgmtTableBody");' +
-'      if (!items || !items.length) {' +
-'        tbody.innerHTML = \'<tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>\';' +
-'        return;' +
-'      }' +
-'      tbody.innerHTML = items.map(function(item, idx) {' +
-'        return \'<tr>\' +' +
-'          \'<td><span class="badge" style="background:#e0f2fe; color:#0369a1;">\' + escapeHtml(item["Kurul Türü"] || "-") + \'</span></td>\' +' +
-'          \'<td><strong>\' + escapeHtml(item["Görevi"] || "-") + \'</strong></td>\' +' +
-'          \'<td>\' + escapeHtml(item["Adı Soyadı"] || "-") + \'</td>\' +' +
-'          \'<td>\' + (item["Sıra"] || "-") + \'</td>\' +' +
-'          \'<td style="text-align: right;">\' +' +
-'            \'<div class="action-btns">\' +' +
-'              \'<button class="btn-act" onclick="editManagement(\' + idx + \')"><i class="fas fa-edit"></i> Düzenle</button>\' +' +
-'              \'<button class="btn-act danger" onclick="deleteRecordItem(\\\'Yonetim_Kurulu\\\', \\\'\' + item["ID"] + \'\\\')"><i class="fas fa-trash"></i></button>\' +' +
-'            \'</div>\' +' +
-'          \'</td>\' +' +
-'        \'</tr>\';' +
-'      }).join("");' +
-'    }' +
-'    function renderDocsTable(items) {' +
-'      var tbody = document.getElementById("docsTableBody");' +
-'      if (!items || !items.length) {' +
-'        tbody.innerHTML = \'<tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>\';' +
-'        return;' +
-'      }' +
-'      tbody.innerHTML = items.map(function(item, idx) {' +
-'        var link = item["Dosya URL"] ? \'<a href="\' + item["Dosya URL"] + \'" target="_blank" style="color:var(--navy); font-weight:700;"><i class="fas fa-file-pdf"></i> Dosyayı Aç</a>\' : "-";' +
-'        return \'<tr>\' +' +
-'          \'<td><strong>\' + escapeHtml(item["Başlık"] || "-") + \'</strong></td>\' +' +
-'          \'<td><span class="badge" style="background:#fef3c7; color:#92400e;">\' + escapeHtml(item["Kategori"] || "-") + \'</span></td>\' +' +
-'          \'<td>\' + link + \'</td>\' +' +
-'          \'<td>\' + escapeHtml(item["Açıklama"] || "-") + \'</td>\' +' +
-'          \'<td style="text-align: right;">\' +' +
-'            \'<div class="action-btns">\' +' +
-'              \'<button class="btn-act" onclick="editDocument(\' + idx + \')"><i class="fas fa-edit"></i> Düzenle</button>\' +' +
-'              \'<button class="btn-act danger" onclick="deleteRecordItem(\\\'Belgeler\\\', \\\'\' + item["ID"] + \'\\\')"><i class="fas fa-trash"></i></button>\' +' +
-'            \'</div>\' +' +
-'          \'</td>\' +' +
-'        \'</tr>\';' +
-'      }).join("");' +
-'    }' +
-'    function populateSettingsForm() {' +
-'      var s = fullData.settings || [];' +
-'      var dict = {};' +
-'      s.forEach(function(row) { dict[row["Anahtar"]] = row["Değer"]; });' +
-'      var fields = ["bank_name", "iban", "iban_receiver", "iban_note", "phone", "email", "address", "derbis_no", "tescil_no", "vergi_no", "mersis_no", "stat_years", "stat_members"];' +
-'      fields.forEach(function(f) {' +
-'        var el = document.getElementById("set_" + f);' +
-'        if (el) el.value = dict[f] || "";' +
-'      });' +
-'    }' +
-'    function saveSettingsForm() {' +
-'      var payload = {' +
-'        bank_name: document.getElementById("set_bank_name").value.trim(),' +
-'        iban: document.getElementById("set_iban").value.trim(),' +
-'        iban_receiver: document.getElementById("set_iban_receiver").value.trim(),' +
-'        iban_note: document.getElementById("set_iban_note").value.trim(),' +
-'        phone: document.getElementById("set_phone").value.trim(),' +
-'        email: document.getElementById("set_email").value.trim(),' +
-'        address: document.getElementById("set_address").value.trim(),' +
-'        derbis_no: document.getElementById("set_derbis_no").value.trim(),' +
-'        tescil_no: document.getElementById("set_tescil_no").value.trim(),' +
-'        vergi_no: document.getElementById("set_vergi_no").value.trim(),' +
-'        mersis_no: document.getElementById("set_mersis_no").value.trim(),' +
-'        stat_years: document.getElementById("set_stat_years").value.trim(),' +
-'        stat_members: document.getElementById("set_stat_members").value.trim()' +
-'      };' +
-'      showToast("Ayarlar kaydediliyor...", "info");' +
-'      google.script.run' +
-'        .withSuccessHandler(function(resStr) {' +
-'          var res = JSON.parse(resStr);' +
-'          if (res.status === "success") {' +
-'            showToast("Genel ayarlar başarıyla kaydedildi! ✓", "success");' +
-'            loadAllAdminData();' +
-'          } else {' +
-'            showToast("Hata: " + res.message, "error");' +
-'          }' +
-'        })' +
-'        .withFailureHandler(function(err) {' +
-'          showToast("Kayıt hatası: " + err.toString(), "error");' +
-'        })' +
-'        .saveAdminSettings(payload, currentAdminKey);' +
-'    }' +
-'    function closeModal(id) {' +
-'      document.getElementById(id).style.display = "none";' +
-'    }' +
-'    function openNewsModal() {' +
-'      document.getElementById("newsId").value = "";' +
-'      document.getElementById("newsModalTitle").innerHTML = \'<i class="fas fa-plus-circle"></i> Yeni Duyuru Ekle\';' +
-'      document.getElementById("newsTitle").value = "";' +
-'      document.getElementById("newsCategory").value = "Genel Duyuru";' +
-'      document.getElementById("newsDate").valueAsDate = new Date();' +
-'      document.getElementById("newsShowHome").value = "Evet";' +
-'      document.getElementById("newsCover").value = "";' +
-'      document.getElementById("newsStatus").value = "Yayınlandı";' +
-'      if (newsQuillEditor) newsQuillEditor.root.innerHTML = "";' +
-'      document.getElementById("modalNews").style.display = "flex";' +
-'    }' +
-'    function editNews(idx) {' +
-'      var item = fullData.news[idx];' +
-'      if (!item) return;' +
-'      document.getElementById("newsId").value = item["ID"];' +
-'      document.getElementById("newsModalTitle").innerHTML = \'<i class="fas fa-edit"></i> Duyuruyu Düzenle\';' +
-'      document.getElementById("newsTitle").value = item["Başlık"] || "";' +
-'      document.getElementById("newsCategory").value = item["Kategori"] || "";' +
-'      document.getElementById("newsDate").value = item["Tarih"] || "";' +
-'      document.getElementById("newsShowHome").value = item["Ana Sayfada Göster"] || "Evet";' +
-'      document.getElementById("newsCover").value = item["Kapak Görseli"] || "";' +
-'      document.getElementById("newsStatus").value = item["Durum"] || "Yayınlandı";' +
-'      if (newsQuillEditor) newsQuillEditor.root.innerHTML = item["İçerik"] || "";' +
-'      document.getElementById("modalNews").style.display = "flex";' +
-'    }' +
-'    function saveNewsRecord() {' +
-'      var title = document.getElementById("newsTitle").value.trim();' +
-'      if (!title) { showToast("Lütfen duyuru başlığını giriniz.", "error"); return; }' +
-'      var payload = {' +
-'        prefix: "duyuru",' +
-'        ID: document.getElementById("newsId").value,' +
-'        "Başlık": title,' +
-'        "Kategori": document.getElementById("newsCategory").value.trim(),' +
-'        "Tarih": document.getElementById("newsDate").value,' +
-'        "Kapak Görseli": document.getElementById("newsCover").value.trim(),' +
-'        "İçerik": newsQuillEditor ? newsQuillEditor.root.innerHTML : "",' +
-'        "Ana Sayfada Göster": document.getElementById("newsShowHome").value,' +
-'        "Sıra": 10,' +
-'        "Durum": document.getElementById("newsStatus").value' +
-'      };' +
-'      sendSaveRequest("Duyurular", payload, "modalNews");' +
-'    }' +
-'    function openActivityModal() {' +
-'      document.getElementById("actId").value = "";' +
-'      document.getElementById("actModalTitle").innerHTML = \'<i class="fas fa-plus-circle"></i> Yeni Faaliyet Ekle\';' +
-'      document.getElementById("actTitle").value = "";' +
-'      document.getElementById("actCategory").value = "Eğitime Destek";' +
-'      document.getElementById("actDate").value = new Date().getFullYear().toString();' +
-'      document.getElementById("actSummary").value = "";' +
-'      document.getElementById("actPhotos").value = "";' +
-'      document.getElementById("actVideo").value = "";' +
-'      document.getElementById("actStatus").value = "Yayınlandı";' +
-'      if (actQuillEditor) actQuillEditor.root.innerHTML = "";' +
-'      document.getElementById("modalActivity").style.display = "flex";' +
-'    }' +
-'    function editActivity(idx) {' +
-'      var item = fullData.activities[idx];' +
-'      if (!item) return;' +
-'      document.getElementById("actId").value = item["ID"];' +
-'      document.getElementById("actModalTitle").innerHTML = \'<i class="fas fa-edit"></i> Faaliyeti Düzenle\';' +
-'      document.getElementById("actTitle").value = item["Başlık"] || "";' +
-'      document.getElementById("actCategory").value = item["Kategori"] || "Eğitime Destek";' +
-'      document.getElementById("actDate").value = item["Tarih"] || "";' +
-'      document.getElementById("actSummary").value = item["Özet"] || "";' +
-'      document.getElementById("actPhotos").value = item["Fotoğraflar"] || "";' +
-'      document.getElementById("actVideo").value = item["Video"] || "";' +
-'      document.getElementById("actStatus").value = item["Durum"] || "Yayınlandı";' +
-'      if (actQuillEditor) actQuillEditor.root.innerHTML = item["İçerik"] || "";' +
-'      document.getElementById("modalActivity").style.display = "flex";' +
-'    }' +
-'    function saveActivityRecord() {' +
-'      var title = document.getElementById("actTitle").value.trim();' +
-'      if (!title) { showToast("Lütfen faaliyet başlığını giriniz.", "error"); return; }' +
-'      var payload = {' +
-'        prefix: "faaliyet",' +
-'        ID: document.getElementById("actId").value,' +
-'        "Başlık": title,' +
-'        "Kategori": document.getElementById("actCategory").value,' +
-'        "Tarih": document.getElementById("actDate").value.trim(),' +
-'        "Özet": document.getElementById("actSummary").value.trim(),' +
-'        "İçerik": actQuillEditor ? actQuillEditor.root.innerHTML : "",' +
-'        "Fotoğraflar": document.getElementById("actPhotos").value.trim(),' +
-'        "Video": document.getElementById("actVideo").value.trim(),' +
-'        "Sıra": 10,' +
-'        "Durum": document.getElementById("actStatus").value' +
-'      };' +
-'      sendSaveRequest("Faaliyetler", payload, "modalActivity");' +
-'    }' +
-'    function openDepartedModal() {' +
-'      document.getElementById("depId").value = "";' +
-'      document.getElementById("depModalTitle").innerHTML = \'<i class="fas fa-user-plus"></i> Yeni Vefat Kaydı Ekle\';' +
-'      document.getElementById("depNo").value = (fullData.departed.length + 1);' +
-'      document.getElementById("depRank").value = "";' +
-'      document.getElementById("depSicil").value = "";' +
-'      document.getElementById("depName").value = "";' +
-'      document.getElementById("depSurname").value = "";' +
-'      document.getElementById("depLeft").value = "";' +
-'      document.getElementById("depDied").value = "";' +
-'      document.getElementById("depSehit").value = "Hayır";' +
-'      document.getElementById("depBurial").value = "";' +
-'      document.getElementById("depNote").value = "-";' +
-'      document.getElementById("modalDeparted").style.display = "flex";' +
-'    }' +
-'    function editDeparted(idx) {' +
-'      var item = fullData.departed[idx];' +
-'      if (!item) return;' +
-'      document.getElementById("depId").value = item["ID"];' +
-'      document.getElementById("depModalTitle").innerHTML = \'<i class="fas fa-edit"></i> Vefat Kaydını Düzenle\';' +
-'      document.getElementById("depNo").value = item["No"] || (idx + 1);' +
-'      document.getElementById("depRank").value = item["Rütbe / Sınıf"] || "";' +
-'      document.getElementById("depSicil").value = item["Sicil No"] || "";' +
-'      document.getElementById("depName").value = item["Adı"] || "";' +
-'      document.getElementById("depSurname").value = item["Soyadı"] || "";' +
-'      document.getElementById("depLeft").value = item["Ayrılış Tarihi"] || "";' +
-'      document.getElementById("depDied").value = item["Vefat Tarihi"] || "";' +
-'      document.getElementById("depSehit").value = (item["Şehit"] === "Evet") ? "Evet" : "Hayır";' +
-'      document.getElementById("depBurial").value = item["Defin Yeri"] || "";' +
-'      document.getElementById("depNote").value = item["Not"] || "-";' +
-'      document.getElementById("modalDeparted").style.display = "flex";' +
-'    }' +
-'    function saveDepartedRecord() {' +
-'      var name = document.getElementById("depName").value.trim();' +
-'      var surname = document.getElementById("depSurname").value.trim();' +
-'      if (!name || !surname) { showToast("Lütfen Ad ve Soyad giriniz.", "error"); return; }' +
-'      var payload = {' +
-'        prefix: "dep",' +
-'        ID: document.getElementById("depId").value,' +
-'        "No": parseInt(document.getElementById("depNo").value, 10) || 1,' +
-'        "Rütbe / Sınıf": document.getElementById("depRank").value.trim(),' +
-'        "Adı": name,' +
-'        "Soyadı": surname,' +
-'        "Sicil No": document.getElementById("depSicil").value.trim(),' +
-'        "Ayrılış Tarihi": document.getElementById("depLeft").value.trim(),' +
-'        "Vefat Tarihi": document.getElementById("depDied").value.trim(),' +
-'        "Defin Yeri": document.getElementById("depBurial").value.trim(),' +
-'        "Şehit": document.getElementById("depSehit").value,' +
-'        "Not": document.getElementById("depNote").value.trim(),' +
-'        "Sıra": parseInt(document.getElementById("depNo").value, 10) || 1' +
-'      };' +
-'      sendSaveRequest("Vefat_Edenler", payload, "modalDeparted");' +
-'    }' +
-'    function openManagementModal() {' +
-'      document.getElementById("mgmtId").value = "";' +
-'      document.getElementById("mgmtModalTitle").innerHTML = \'<i class="fas fa-plus-circle"></i> Yeni Kurul Üyesi Ekle\';' +
-'      document.getElementById("mgmtBoardType").value = "Yönetim Kurulu";' +
-'      document.getElementById("mgmtRole").value = "Üye";' +
-'      document.getElementById("mgmtName").value = "";' +
-'      document.getElementById("mgmtOrder").value = 10;' +
-'      document.getElementById("modalManagement").style.display = "flex";' +
-'    }' +
-'    function editManagement(idx) {' +
-'      var item = fullData.management[idx];' +
-'      if (!item) return;' +
-'      document.getElementById("mgmtId").value = item["ID"];' +
-'      document.getElementById("mgmtModalTitle").innerHTML = \'<i class="fas fa-edit"></i> Kurul Üyesini Düzenle\';' +
-'      document.getElementById("mgmtBoardType").value = item["Kurul Türü"] || "Yönetim Kurulu";' +
-'      document.getElementById("mgmtRole").value = item["Görevi"] || "";' +
-'      document.getElementById("mgmtName").value = item["Adı Soyadı"] || "";' +
-'      document.getElementById("mgmtOrder").value = item["Sıra"] || 10;' +
-'      document.getElementById("modalManagement").style.display = "flex";' +
-'    }' +
-'    function saveManagementRecord() {' +
-'      var name = document.getElementById("mgmtName").value.trim();' +
-'      if (!name) { showToast("Lütfen üyenin adını ve soyadını giriniz.", "error"); return; }' +
-'      var payload = {' +
-'        prefix: "mgmt",' +
-'        ID: document.getElementById("mgmtId").value,' +
-'        "Kurul Türü": document.getElementById("mgmtBoardType").value,' +
-'        "Görevi": document.getElementById("mgmtRole").value.trim(),' +
-'        "Adı Soyadı": name,' +
-'        "Sıra": parseInt(document.getElementById("mgmtOrder").value, 10) || 10' +
-'      };' +
-'      sendSaveRequest("Yonetim_Kurulu", payload, "modalManagement");' +
-'    }' +
-'    function openDocModal() {' +
-'      document.getElementById("docId").value = "";' +
-'      document.getElementById("docModalTitle").innerHTML = \'<i class="fas fa-plus-circle"></i> Yeni Belge Ekle\';' +
-'      document.getElementById("docTitle").value = "";' +
-'      document.getElementById("docCategory").value = "tuzuk";' +
-'      document.getElementById("docUrl").value = "";' +
-'      document.getElementById("docDescription").value = "";' +
-'      document.getElementById("modalDocument").style.display = "flex";' +
-'    }' +
-'    function editDocument(idx) {' +
-'      var item = fullData.documents[idx];' +
-'      if (!item) return;' +
-'      document.getElementById("docId").value = item["ID"];' +
-'      document.getElementById("docModalTitle").innerHTML = \'<i class="fas fa-edit"></i> Belgeyi Düzenle\';' +
-'      document.getElementById("docTitle").value = item["Başlık"] || "";' +
-'      document.getElementById("docCategory").value = item["Kategori"] || "tuzuk";' +
-'      document.getElementById("docUrl").value = item["Dosya URL"] || "";' +
-'      document.getElementById("docDescription").value = item["Açıklama"] || "";' +
-'      document.getElementById("modalDocument").style.display = "flex";' +
-'    }' +
-'    function saveDocumentRecord() {' +
-'      var title = document.getElementById("docTitle").value.trim();' +
-'      if (!title) { showToast("Lütfen belge başlığını giriniz.", "error"); return; }' +
-'      var payload = {' +
-'        prefix: "doc",' +
-'        ID: document.getElementById("docId").value,' +
-'        "Başlık": title,' +
-'        "Kategori": document.getElementById("docCategory").value,' +
-'        "Dosya URL": document.getElementById("docUrl").value.trim(),' +
-'        "Açıklama": document.getElementById("docDescription").value.trim(),' +
-'        "Sıra": 10' +
-'      };' +
-'      sendSaveRequest("Belgeler", payload, "modalDocument");' +
-'    }' +
-'    function sendSaveRequest(table, payload, modalId) {' +
-'      showToast("Kaydediliyor...", "info");' +
-'      google.script.run' +
-'        .withSuccessHandler(function(resStr) {' +
-'          var res = JSON.parse(resStr);' +
-'          if (res.status === "success") {' +
-'            showToast("Başarıyla kaydedildi! ✓", "success");' +
-'            closeModal(modalId);' +
-'            loadAllAdminData();' +
-'          } else {' +
-'            showToast("Hata: " + res.message, "error");' +
-'          }' +
-'        })' +
-'        .withFailureHandler(function(err) {' +
-'          showToast("Kayıt hatası: " + err.toString(), "error");' +
-'        })' +
-'        .saveAdminRecord(table, payload, currentAdminKey);' +
-'    }' +
-'    function deleteRecordItem(table, id) {' +
-'      if (!confirm("Bu kaydı silmek istediğinize emin misiniz?")) return;' +
-'      showToast("Kayıt siliniyor...", "info");' +
-'      google.script.run' +
-'        .withSuccessHandler(function(resStr) {' +
-'          var res = JSON.parse(resStr);' +
-'          if (res.status === "success") {' +
-'            showToast("Kayıt silindi. ✓", "success");' +
-'            loadAllAdminData();' +
-'          } else {' +
-'            showToast("Hata: " + res.message, "error");' +
-'          }' +
-'        })' +
-'        .withFailureHandler(function(err) {' +
-'          showToast("Silme hatası: " + err.toString(), "error");' +
-'        })' +
-'        .deleteAdminRecord(table, id, currentAdminKey);' +
-'    }' +
-'    function filterNews() {' +
-'      var q = document.getElementById("searchNews").value.toLowerCase();' +
-'      var filtered = fullData.news.filter(function(item) {' +
-'        return (item["Başlık"] || "").toLowerCase().includes(q) || (item["Kategori"] || "").toLowerCase().includes(q);' +
-'      });' +
-'      renderNewsTable(filtered);' +
-'    }' +
-'    function filterActivities() {' +
-'      var q = document.getElementById("searchActs").value.toLowerCase();' +
-'      var filtered = fullData.activities.filter(function(item) {' +
-'        return (item["Başlık"] || "").toLowerCase().includes(q) || (item["Kategori"] || "").toLowerCase().includes(q);' +
-'      });' +
-'      renderActsTable(filtered);' +
-'    }' +
-'    function filterDeparted() {' +
-'      var q = document.getElementById("searchDep").value.toLowerCase();' +
-'      var filtered = fullData.departed.filter(function(item) {' +
-'        var full = ((item["Adı"] || "") + " " + (item["Soyadı"] || "") + " " + (item["Sicil No"] || "")).toLowerCase();' +
-'        return full.includes(q);' +
-'      });' +
-'      renderDepTable(filtered);' +
-'    }' +
-'    function showToast(msg, type) {' +
-'      var t = document.getElementById("toast");' +
-'      t.textContent = msg;' +
-'      t.style.display = "block";' +
-'      t.style.borderLeftColor = (type === "success" ? "#22c55e" : (type === "error" ? "#ef4444" : "#c9a84c"));' +
-'      setTimeout(function() { t.style.display = "none"; }, 4000);' +
-'    }' +
-'    function escapeHtml(str) {' +
-'      if (!str) return "";' +
-'      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");' +
-'    }' +
-'    window.onload = function() {' +
-'      checkSession();' +
-'    };' +
-'  </script>' +
-'</body>' +
-'</html>';
-  return html;
+  return "<!DOCTYPE html>\n<html lang=\"tr\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <title>Yönetim Paneli · 1982 Havacılar Derneği</title>\n  <link href=\"https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap\" rel=\"stylesheet\">\n  <link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css\">\n  <link href=\"https://cdn.quilljs.com/1.3.6/quill.snow.css\" rel=\"stylesheet\">\n  <style>\n    :root {\n      --navy: #0d1b2a; --navy-light: #1b2d42; --navy-dark: #070d14;\n      --gold: #c9a84c; --gold-dark: #a88430; --gold-light: #fdfaf0;\n      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;\n      --radius: 12px; --sidebar-w: 280px;\n    }\n    * { box-sizing: border-box; margin: 0; padding: 0; font-family: \"Manrope\", sans-serif; }\n    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; }\n    .login-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #070d14 0%, #0d1b2a 100%); display: flex; align-items: center; justify-content: center; z-index: 99999; padding: 1.5rem; }\n    .login-box { background: white; border-radius: 20px; padding: 2.5rem; max-width: 440px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,0.4); text-align: center; border-top: 6px solid var(--gold); }\n    .login-crest { width: 72px; height: 72px; background: var(--navy); color: var(--gold); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1.2rem; border: 3px solid var(--gold); }\n    .login-title { font-size: 1.4rem; font-weight: 800; color: var(--navy); }\n    .login-sub { font-size: 0.85rem; color: var(--muted); margin: 0.4rem 0 1.5rem; line-height: 1.4; }\n    .login-admin-tag { background: #f1f5f9; padding: 0.6rem; border-radius: 8px; font-size: 0.82rem; margin-bottom: 1.2rem; color: #334155; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }\n    .login-input { width: 100%; padding: 0.9rem 1.1rem; border: 2px solid var(--border); border-radius: 10px; font-size: 1rem; margin-bottom: 1rem; }\n    .login-input:focus { outline: none; border-color: var(--navy); }\n    .login-btn { width: 100%; padding: 0.9rem; background: var(--navy); color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; }\n    .login-btn:hover { background: var(--navy-light); }\n    .login-err { color: #dc2626; font-size: 0.85rem; margin-top: 0.8rem; display: none; font-weight: 600; }\n    .app-layout { display: flex; width: 100%; min-height: 100vh; }\n    .sidebar { width: var(--sidebar-w); background: var(--navy); color: white; display: flex; flex-direction: column; flex-shrink: 0; border-right: 3px solid var(--gold); position: sticky; top: 0; height: 100vh; overflow-y: auto; }\n    .brand { padding: 1.8rem 1.4rem; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 0.9rem; }\n    .brand-logo { width: 44px; height: 44px; border-radius: 50%; background: var(--gold); color: var(--navy); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 800; }\n    .brand-text h1 { font-size: 1rem; font-weight: 800; color: white; line-height: 1.2; }\n    .brand-text span { font-size: 0.72rem; color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }\n    .nav-tabs { list-style: none; padding: 1.2rem 0.8rem; flex: 1; display: flex; flex-direction: column; gap: 0.35rem; }\n    .nav-item { display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1rem; border-radius: 8px; color: #cbd5e1; text-decoration: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; }\n    .nav-item i { width: 20px; font-size: 1.05rem; text-align: center; }\n    .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }\n    .nav-item.active { background: var(--gold); color: var(--navy); font-weight: 800; }\n    .nav-item.active i { color: var(--navy); }\n    .sidebar-footer { padding: 1.2rem; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; }\n    .site-link { color: var(--gold); text-decoration: none; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 0.4rem; }\n    .logout-btn { background: rgba(255,255,255,0.1); border: none; color: white; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }\n    .content-area { flex: 1; padding: 2.2rem; overflow-y: auto; max-width: 1200px; margin: 0 auto; }\n    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }\n    .panel-title h2 { font-size: 1.6rem; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: 0.7rem; }\n    .panel-title p { font-size: 0.88rem; color: var(--muted); margin-top: 0.2rem; }\n    .btn-create { background: var(--navy); color: white; padding: 0.75rem 1.4rem; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; }\n    .btn-create:hover { background: var(--navy-light); }\n    .search-filter-bar { display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: center; flex-wrap: wrap; }\n    .search-box { flex: 1; min-width: 260px; position: relative; }\n    .search-box i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); }\n    .search-box input { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.9rem; }\n    .search-box input:focus { outline: none; border-color: var(--navy); }\n    .data-table-card { background: white; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.03); overflow: hidden; }\n    .cms-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem; }\n    .cms-table th { background: #f8fafc; padding: 1rem 1.2rem; font-weight: 700; color: var(--navy); border-bottom: 2px solid var(--border); }\n    .cms-table td { padding: 1rem 1.2rem; border-bottom: 1px solid var(--border); color: #334155; vertical-align: middle; }\n    .cms-table tr:hover { background: #fdfdfd; }\n    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; display: inline-block; }\n    .badge-pub { background: #dcfce7; color: #166534; }\n    .badge-draft { background: #fef3c7; color: #92400e; }\n    .badge-sehit { background: #fee2e2; color: #991b1b; font-weight: 800; border: 1px solid #fecaca; }\n    .action-btns { display: flex; gap: 0.4rem; justify-content: flex-end; }\n    .btn-act { padding: 0.45rem 0.8rem; border-radius: 6px; border: 1px solid var(--border); background: white; cursor: pointer; font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; }\n    .btn-act:hover { background: #f1f5f9; }\n    .btn-act.danger { color: #dc2626; border-color: #fecaca; }\n    .btn-act.danger:hover { background: #fee2e2; }\n    .modal-overlay { position: fixed; inset: 0; background: rgba(13,27,42,0.7); display: none; align-items: center; justify-content: center; z-index: 10000; padding: 1.5rem; overflow-y: auto; }\n    .modal-card { background: white; border-radius: 16px; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; padding: 2.2rem; box-shadow: 0 20px 60px rgba(0,0,0,0.3); position: relative; }\n    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }\n    .modal-header h3 { font-size: 1.3rem; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: 0.6rem; }\n    .modal-close { background: none; border: none; font-size: 1.4rem; color: var(--muted); cursor: pointer; }\n    .form-group { margin-bottom: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }\n    .form-group label { font-size: 0.85rem; font-weight: 700; color: #1e293b; }\n    .form-control { padding: 0.75rem 0.9rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.92rem; }\n    .form-control:focus { outline: none; border-color: var(--navy); }\n    .form-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }\n    .form-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }\n    .modal-footer { display: flex; justify-content: flex-end; gap: 0.8rem; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.2rem; }\n    .btn-cancel { background: #f1f5f9; border: 1px solid var(--border); color: #334155; padding: 0.75rem 1.4rem; border-radius: 8px; font-weight: 700; cursor: pointer; }\n    .btn-save { background: var(--navy); color: white; border: none; padding: 0.75rem 1.8rem; border-radius: 8px; font-weight: 700; cursor: pointer; }\n    .btn-save:hover { background: var(--navy-light); }\n    .toast-box { position: fixed; bottom: 25px; right: 25px; background: var(--navy); color: white; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); border-left: 5px solid var(--gold); display: none; z-index: 999999; font-size: 0.9rem; font-weight: 600; }\n  </style>\n</head>\n<body>\n  <div class=\"login-overlay\" id=\"loginScreen\">\n    <div class=\"login-box\">\n      <div class=\"login-crest\"><i class=\"fas fa-plane-departure\"></i></div>\n      <h2 class=\"login-title\">Yönetim Paneli</h2>\n      <p class=\"login-sub\">1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği</p>\n      <div class=\"login-admin-tag\">\n        <i class=\"fas fa-shield-halved\" style=\"color: #16a34a;\"></i>\n        Yetkili Girişi: <strong>itsaygin@gmail.com</strong>\n      </div>\n      <input type=\"password\" id=\"inputPass\" class=\"login-input\" placeholder=\"Yönetici Şifresini Giriniz...\" onkeydown=\"if(event.keyCode===13) doLogin()\">\n      <button type=\"button\" class=\"login-btn\" id=\"btnLogin\" onclick=\"doLogin()\">\n        <i class=\"fas fa-lock-open\"></i> Güvenli Giriş Yap\n      </button>\n      <div class=\"login-err\" id=\"loginErrText\">Hatalı şifre! Lütfen tekrar deneyiniz.</div>\n    </div>\n  </div>\n  <div class=\"app-layout\" id=\"mainApp\" style=\"display: none;\">\n    <aside class=\"sidebar\">\n      <div class=\"brand\">\n        <div class=\"brand-logo\">82</div>\n        <div class=\"brand-text\">\n          <h1>1982 HAVACILAR</h1>\n          <span>Yönetim Sistemi</span>\n        </div>\n      </div>\n      <ul class=\"nav-tabs\">\n        <li class=\"nav-item active\" onclick=\"switchTab('news')\">\n          <i class=\"fas fa-bullhorn\"></i><span>Duyurular & Haberler</span>\n        </li>\n        <li class=\"nav-item\" onclick=\"switchTab('activities')\">\n          <i class=\"fas fa-award\"></i><span>Faaliyetlerimiz</span>\n        </li>\n        <li class=\"nav-item\" onclick=\"switchTab('departed')\">\n          <i class=\"fas fa-star-and-crescent\"></i><span>Aramızdan Ayrılanlar</span>\n        </li>\n        <li class=\"nav-item\" onclick=\"switchTab('management')\">\n          <i class=\"fas fa-users-gear\"></i><span>Yönetim & Denetim</span>\n        </li>\n        <li class=\"nav-item\" onclick=\"switchTab('documents')\">\n          <i class=\"fas fa-file-pdf\"></i><span>Resmi Belgeler & Tüzük</span>\n        </li>\n        <li class=\"nav-item\" onclick=\"switchTab('settings')\">\n          <i class=\"fas fa-building-columns\"></i><span>Bağış & İletişim</span>\n        </li>\n      </ul>\n      <div class=\"sidebar-footer\">\n        <a href=\"https://1982havacilar.org.tr/\" target=\"_blank\" class=\"site-link\">\n          <i class=\"fas fa-external-link-alt\"></i> Canlı Siteyi Aç\n        </a>\n        <button class=\"logout-btn\" onclick=\"doLogout()\"><i class=\"fas fa-right-from-bracket\"></i> Çıkış</button>\n      </div>\n    </aside>\n    <main class=\"content-area\">\n      <section id=\"tab-news\" class=\"tab-pane\">\n        <div class=\"panel-head\">\n          <div class=\"panel-title\">\n            <h2><i class=\"fas fa-bullhorn\" style=\"color: var(--gold);\"></i> Duyurular ve Haberler</h2>\n            <p>Canlı web sitenizde yayınlanacak resmi duyuru, toplantı ve haberleri buradan yönetebilirsiniz.</p>\n          </div>\n          <button class=\"btn-create\" onclick=\"openNewsModal()\"><i class=\"fas fa-plus\"></i> Yeni Duyuru Ekle</button>\n        </div>\n        <div class=\"search-filter-bar\">\n          <div class=\"search-box\">\n            <i class=\"fas fa-search\"></i>\n            <input type=\"text\" id=\"searchNews\" placeholder=\"Duyuru başlığı veya içerikte ara...\" oninput=\"filterNews()\">\n          </div>\n        </div>\n        <div class=\"data-table-card\">\n          <table class=\"cms-table\">\n            <thead>\n              <tr><th>Başlık</th><th>Kategori</th><th>Tarih</th><th>Ana Sayfa</th><th>Durum</th><th style=\"text-align: right;\">İşlemler</th></tr>\n            </thead>\n            <tbody id=\"newsTableBody\"><tr><td colspan=\"6\" style=\"text-align:center;\">Yükleniyor...</td></tr></tbody>\n          </table>\n        </div>\n      </section>\n      <section id=\"tab-activities\" class=\"tab-pane\" style=\"display: none;\">\n        <div class=\"panel-head\">\n          <div class=\"panel-title\">\n            <h2><i class=\"fas fa-award\" style=\"color: var(--gold);\"></i> Faaliyetlerimiz</h2>\n            <p>TEV bursları, afet destekleri, lokma hayrı, devre buluşmaları ve diğer sosyal faaliyetlerinizi yönetin.</p>\n          </div>\n          <button class=\"btn-create\" onclick=\"openActivityModal()\"><i class=\"fas fa-plus\"></i> Yeni Faaliyet Ekle</button>\n        </div>\n        <div class=\"search-filter-bar\">\n          <div class=\"search-box\">\n            <i class=\"fas fa-search\"></i>\n            <input type=\"text\" id=\"searchActs\" placeholder=\"Faaliyet ara...\" oninput=\"filterActivities()\">\n          </div>\n        </div>\n        <div class=\"data-table-card\">\n          <table class=\"cms-table\">\n            <thead>\n              <tr><th>Faaliyet Adı</th><th>Kategori</th><th>Tarih</th><th>Fotoğraflar</th><th>Durum</th><th style=\"text-align: right;\">İşlemler</th></tr>\n            </thead>\n            <tbody id=\"actsTableBody\"><tr><td colspan=\"6\" style=\"text-align:center;\">Yükleniyor...</td></tr></tbody>\n          </table>\n        </div>\n      </section>\n      <section id=\"tab-departed\" class=\"tab-pane\" style=\"display: none;\">\n        <div class=\"panel-head\">\n          <div class=\"panel-title\">\n            <h2><i class=\"fas fa-star-and-crescent\" style=\"color: var(--gold);\"></i> Aramızdan Ayrılanlar (84 Kayıt + Şehitlerimiz)</h2>\n            <p>Aramızdan ayrılan devrelerimizin ve şehitlerimizin sicil, vefat tarihi ve kabir yeri kayıtlarını yönetin.</p>\n          </div>\n          <button class=\"btn-create\" onclick=\"openDepartedModal()\"><i class=\"fas fa-user-plus\"></i> Yeni Vefat Kaydı Ekle</button>\n        </div>\n        <div class=\"search-filter-bar\">\n          <div class=\"search-box\">\n            <i class=\"fas fa-search\"></i>\n            <input type=\"text\" id=\"searchDep\" placeholder=\"İsim, soyisim veya sicil no ile ara...\" oninput=\"filterDeparted()\">\n          </div>\n        </div>\n        <div class=\"data-table-card\">\n          <table class=\"cms-table\">\n            <thead>\n              <tr><th>No</th><th>Sınıf / Rütbe</th><th>Adı Soyadı</th><th>Sicil No</th><th>Vefat Tarihi</th><th>Defin Yeri</th><th>Durum</th><th style=\"text-align: right;\">İşlemler</th></tr>\n            </thead>\n            <tbody id=\"depTableBody\"><tr><td colspan=\"8\" style=\"text-align:center;\">Yükleniyor...</td></tr></tbody>\n          </table>\n        </div>\n      </section>\n      <section id=\"tab-management\" class=\"tab-pane\" style=\"display: none;\">\n        <div class=\"panel-head\">\n          <div class=\"panel-title\">\n            <h2><i class=\"fas fa-users-gear\" style=\"color: var(--gold);\"></i> Yönetim & Denetim Kurulu</h2>\n            <p>Kurucu üyeler, Yönetim Kurulu ve Denetim Kurulu üyelerinin görev ve isimlerini güncelleyin.</p>\n          </div>\n          <button class=\"btn-create\" onclick=\"openManagementModal()\"><i class=\"fas fa-plus\"></i> Yeni Üye Ekle</button>\n        </div>\n        <div class=\"data-table-card\">\n          <table class=\"cms-table\">\n            <thead>\n              <tr><th>Kurul</th><th>Görevi</th><th>Adı Soyadı</th><th>Sıra</th><th style=\"text-align: right;\">İşlemler</th></tr>\n            </thead>\n            <tbody id=\"mgmtTableBody\"><tr><td colspan=\"5\" style=\"text-align:center;\">Yükleniyor...</td></tr></tbody>\n          </table>\n        </div>\n      </section>\n      <section id=\"tab-documents\" class=\"tab-pane\" style=\"display: none;\">\n        <div class=\"panel-head\">\n          <div class=\"panel-title\">\n            <h2><i class=\"fas fa-file-pdf\" style=\"color: var(--gold);\"></i> Resmi Belgeler & Tüzük</h2>\n            <p>Sitede yer alan Güncel Tüzük PDF'i ve Resmi Üyelik Kayıt Formu PDF'lerini güncelleyin.</p>\n          </div>\n          <button class=\"btn-create\" onclick=\"openDocModal()\"><i class=\"fas fa-upload\"></i> Yeni Belge Ekle</button>\n        </div>\n        <div class=\"data-table-card\">\n          <table class=\"cms-table\">\n            <thead>\n              <tr><th>Belge Başlığı</th><th>Sayfa</th><th>Dosya Bağlantısı</th><th>Açıklama</th><th style=\"text-align: right;\">İşlemler</th></tr>\n            </thead>\n            <tbody id=\"docsTableBody\"><tr><td colspan=\"5\" style=\"text-align:center;\">Yükleniyor...</td></tr></tbody>\n          </table>\n        </div>\n      </section>\n      <section id=\"tab-settings\" class=\"tab-pane\" style=\"display: none;\">\n        <div class=\"panel-head\">\n          <div class=\"panel-title\">\n            <h2><i class=\"fas fa-building-columns\" style=\"color: var(--gold);\"></i> Bağış, İletişim ve Künye Bilgileri</h2>\n            <p>Sitede yer alan banka IBAN bilgileri, telefon, adres, e-posta ve resmi DERBİS künye kayıtlarını güncelleyin.</p>\n          </div>\n          <button class=\"btn-create\" onclick=\"saveSettingsForm()\"><i class=\"fas fa-save\"></i> Değişiklikleri Kaydet</button>\n        </div>\n        <div class=\"data-table-card\" style=\"padding: 2rem;\">\n          <form id=\"settingsForm\">\n            <h3 style=\"color:var(--navy); font-size:1.1rem; margin-bottom:1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem;\">\n              <i class=\"fas fa-hand-holding-dollar\" style=\"color:var(--gold);\"></i> Banka ve Bağış Bilgileri\n            </h3>\n            <div class=\"form-grid-2\">\n              <div class=\"form-group\"><label>Banka Adı</label><input type=\"text\" id=\"set_bank_name\" class=\"form-control\" placeholder=\"Türkiye İş Bankası\"></div>\n              <div class=\"form-group\"><label>IBAN Numarası</label><input type=\"text\" id=\"set_iban\" class=\"form-control\" placeholder=\"TR97 0006 4000...\"></div>\n            </div>\n            <div class=\"form-grid-2\">\n              <div class=\"form-group\"><label>Hesap Sahibi (Alıcı Adı)</label><input type=\"text\" id=\"set_iban_receiver\" class=\"form-control\" placeholder=\"1982 Mezunu Havacılar Derneği\"></div>\n              <div class=\"form-group\"><label>Bağış Açıklama Notu</label><input type=\"text\" id=\"set_iban_note\" class=\"form-control\" placeholder=\"bağış\"></div>\n            </div>\n            <h3 style=\"color:var(--navy); font-size:1.1rem; margin: 2rem 0 1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem;\">\n              <i class=\"fas fa-address-book\" style=\"color:var(--gold);\"></i> İletişim Bilgileri\n            </h3>\n            <div class=\"form-grid-2\">\n              <div class=\"form-group\"><label>Dernek Telefonu</label><input type=\"text\" id=\"set_phone\" class=\"form-control\" placeholder=\"0-505-825 10 21\"></div>\n              <div class=\"form-group\"><label>Resmi E-Posta</label><input type=\"text\" id=\"set_email\" class=\"form-control\" placeholder=\"bilgi@1982havacilar.org.tr\"></div>\n            </div>\n            <div class=\"form-group\"><label>Dernek Merkezi Adresi</label><textarea id=\"set_address\" class=\"form-control\" rows=\"2\" placeholder=\"Atıfbey Mah. Lozan Cad...\"></textarea></div>\n            <h3 style=\"color:var(--navy); font-size:1.1rem; margin: 2rem 0 1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem;\">\n              <i class=\"fas fa-id-card\" style=\"color:var(--gold);\"></i> Kurumsal Künye (Resmi Numaralar)\n            </h3>\n            <div class=\"form-grid-2\">\n              <div class=\"form-group\"><label>DERBİS Kütük No</label><input type=\"text\" id=\"set_derbis_no\" class=\"form-control\" placeholder=\"35-087-085\"></div>\n              <div class=\"form-group\"><label>Tescil No</label><input type=\"text\" id=\"set_tescil_no\" class=\"form-control\" placeholder=\"38-087-085\"></div>\n            </div>\n            <div class=\"form-grid-2\">\n              <div class=\"form-group\"><label>Vergi Numarası</label><input type=\"text\" id=\"set_vergi_no\" class=\"form-control\" placeholder=\"0012725583\"></div>\n              <div class=\"form-group\"><label>Mersis Numarası</label><input type=\"text\" id=\"set_mersis_no\" class=\"form-control\" placeholder=\"0001272558300001\"></div>\n            </div>\n          </form>\n        </div>\n      </section>\n    </main>\n  </div>\n  <div class=\"modal-overlay\" id=\"modalNews\">\n    <div class=\"modal-card\">\n      <div class=\"modal-header\"><h3 id=\"newsModalTitle\"><i class=\"fas fa-bullhorn\"></i> Duyuru Düzenle</h3><button class=\"modal-close\" onclick=\"closeModal('modalNews')\">&times;</button></div>\n      <input type=\"hidden\" id=\"newsId\">\n      <div class=\"form-group\"><label>Duyuru Başlığı *</label><input type=\"text\" id=\"newsTitle\" class=\"form-control\" placeholder=\"Duyuru başlığını yazınız...\"></div>\n      <div class=\"form-grid-3\">\n        <div class=\"form-group\"><label>Kategori / Rozet</label><input type=\"text\" id=\"newsCategory\" class=\"form-control\" placeholder=\"Genel Kurul, Taziye, Önemli...\"></div>\n        <div class=\"form-group\"><label>Duyuru Tarihi</label><input type=\"date\" id=\"newsDate\" class=\"form-control\"></div>\n        <div class=\"form-group\"><label>Ana Sayfada Göster</label><select id=\"newsShowHome\" class=\"form-control\"><option value=\"Evet\">Evet</option><option value=\"Hayır\">Hayır</option></select></div>\n      </div>\n      <div class=\"form-group\"><label>Duyuru Metni / İçeriği</label><div id=\"newsQuill\" style=\"height: 180px; background: white;\"></div></div>\n      <div class=\"form-grid-2\">\n        <div class=\"form-group\"><label>Kapak Görseli URL</label><input type=\"text\" id=\"newsCover\" class=\"form-control\" placeholder=\"https://...\"></div>\n        <div class=\"form-group\"><label>Yayın Durumu</label><select id=\"newsStatus\" class=\"form-control\"><option value=\"Yayınlandı\">Yayınlandı</option><option value=\"Taslak\">Taslak</option></select></div>\n      </div>\n      <div class=\"modal-footer\"><button type=\"button\" class=\"btn-cancel\" onclick=\"closeModal('modalNews')\">İptal</button><button type=\"button\" class=\"btn-save\" onclick=\"saveNewsRecord()\"><i class=\"fas fa-check\"></i> Kaydet</button></div>\n    </div>\n  </div>\n  <div class=\"modal-overlay\" id=\"modalActivity\">\n    <div class=\"modal-card\">\n      <div class=\"modal-header\"><h3 id=\"actModalTitle\"><i class=\"fas fa-award\"></i> Faaliyet Düzenle</h3><button class=\"modal-close\" onclick=\"closeModal('modalActivity')\">&times;</button></div>\n      <input type=\"hidden\" id=\"actId\">\n      <div class=\"form-group\"><label>Faaliyet Başlığı *</label><input type=\"text\" id=\"actTitle\" class=\"form-control\" placeholder=\"Örn: 2025 Yılı TEV Eğitim Bursları...\"></div>\n      <div class=\"form-grid-3\">\n        <div class=\"form-group\"><label>Faaliyet Kategorisi</label><select id=\"actCategory\" class=\"form-control\"><option value=\"Eğitime Destek\">Eğitime Destek (TEV Bursu)</option><option value=\"Afet Dayanışması\">Afet Dayanışması</option><option value=\"Medikal & Ayni Yardım\">Medikal & Ayni Yardım</option><option value=\"Şehitlerimizi Anma / Lokma\">Şehitlerimizi Anma / Lokma</option><option value=\"Devre Buluşmaları\">Devre Buluşmaları</option><option value=\"Genel Faaliyet\">Genel Faaliyet</option></select></div>\n        <div class=\"form-group\"><label>Faaliyet Tarihi / Yılı</label><input type=\"text\" id=\"actDate\" class=\"form-control\" placeholder=\"Örn: 2024-2025 veya 25.10.2024\"></div>\n        <div class=\"form-group\"><label>Yayın Durumu</label><select id=\"actStatus\" class=\"form-control\"><option value=\"Yayınlandı\">Yayınlandı</option><option value=\"Taslak\">Taslak</option></select></div>\n      </div>\n      <div class=\"form-group\"><label>Kısa Özet (Kartta Çıkacak Yazı)</label><textarea id=\"actSummary\" class=\"form-control\" rows=\"2\" placeholder=\"Faaliyetin kısa tanıtımı...\"></textarea></div>\n      <div class=\"form-group\"><label>Detaylı Açıklama</label><div id=\"actQuill\" style=\"height: 180px; background: white;\"></div></div>\n      <div class=\"form-group\"><label>Fotoğraf Galerisi URL'leri (Her satıra bir link)</label><textarea id=\"actPhotos\" class=\"form-control\" rows=\"3\" placeholder=\"https://...\"></textarea></div>\n      <div class=\"form-group\"><label>YouTube Video Bağlantısı</label><input type=\"text\" id=\"actVideo\" class=\"form-control\" placeholder=\"https://www.youtube.com/watch?v=...\"></div>\n      <div class=\"modal-footer\"><button type=\"button\" class=\"btn-cancel\" onclick=\"closeModal('modalActivity')\">İptal</button><button type=\"button\" class=\"btn-save\" onclick=\"saveActivityRecord()\"><i class=\"fas fa-check\"></i> Kaydet</button></div>\n    </div>\n  </div>\n  <div class=\"modal-overlay\" id=\"modalDeparted\">\n    <div class=\"modal-card\">\n      <div class=\"modal-header\"><h3 id=\"depModalTitle\"><i class=\"fas fa-star-and-crescent\"></i> Vefat Kaydı Düzenle</h3><button class=\"modal-close\" onclick=\"closeModal('modalDeparted')\">&times;</button></div>\n      <input type=\"hidden\" id=\"depId\">\n      <div class=\"form-grid-3\">\n        <div class=\"form-group\"><label>Sıra No</label><input type=\"number\" id=\"depNo\" class=\"form-control\"></div>\n        <div class=\"form-group\"><label>Sınıf / Rütbe *</label><input type=\"text\" id=\"depRank\" class=\"form-control\" placeholder=\"Örn: Hv.P.Asb.Kd.Bçvş.\"></div>\n        <div class=\"form-group\"><label>Sicil Numarası *</label><input type=\"text\" id=\"depSicil\" class=\"form-control\" placeholder=\"Örn: 1982-L-48\"></div>\n      </div>\n      <div class=\"form-grid-2\">\n        <div class=\"form-group\"><label>Adı *</label><input type=\"text\" id=\"depName\" class=\"form-control\" placeholder=\"Adı...\"></div>\n        <div class=\"form-group\"><label>Soyadı *</label><input type=\"text\" id=\"depSurname\" class=\"form-control\" placeholder=\"Soyadı...\"></div>\n      </div>\n      <div class=\"form-grid-3\">\n        <div class=\"form-group\"><label>Ayrılış Tarihi</label><input type=\"text\" id=\"depLeft\" class=\"form-control\" placeholder=\"GG.AA.YYYY\"></div>\n        <div class=\"form-group\"><label>Vefat Tarihi *</label><input type=\"text\" id=\"depDied\" class=\"form-control\" placeholder=\"GG.AA.YYYY\"></div>\n        <div class=\"form-group\"><label>Şehit Mi?</label><select id=\"depSehit\" class=\"form-control\"><option value=\"Hayır\">Hayır</option><option value=\"Evet\">Evet (Şehit)</option></select></div>\n      </div>\n      <div class=\"form-group\"><label>Defin Yeri / Mezarlık</label><input type=\"text\" id=\"depBurial\" class=\"form-control\" placeholder=\"Örn: Asri Mezarlık Eskişehir\"></div>\n      <div class=\"form-group\"><label>Özel Not / Anma</label><input type=\"text\" id=\"depNote\" class=\"form-control\" placeholder=\"Varsa özel not...\"></div>\n      <div class=\"modal-footer\"><button type=\"button\" class=\"btn-cancel\" onclick=\"closeModal('modalDeparted')\">İptal</button><button type=\"button\" class=\"btn-save\" onclick=\"saveDepartedRecord()\"><i class=\"fas fa-check\"></i> Kaydet</button></div>\n    </div>\n  </div>\n  <div class=\"modal-overlay\" id=\"modalManagement\">\n    <div class=\"modal-card\">\n      <div class=\"modal-header\"><h3 id=\"mgmtModalTitle\"><i class=\"fas fa-user-tie\"></i> Kurul Üyesi Düzenle</h3><button class=\"modal-close\" onclick=\"closeModal('modalManagement')\">&times;</button></div>\n      <input type=\"hidden\" id=\"mgmtId\">\n      <div class=\"form-grid-2\">\n        <div class=\"form-group\"><label>Kurul Türü</label><select id=\"mgmtBoardType\" class=\"form-control\"><option value=\"Yönetim Kurulu\">Yönetim Kurulu (Asil)</option><option value=\"Denetim Kurulu\">Denetim Kurulu</option><option value=\"Kurucu Üyeler\">Kurucu Üyeler</option></select></div>\n        <div class=\"form-group\"><label>Görevi</label><input type=\"text\" id=\"mgmtRole\" class=\"form-control\" placeholder=\"Başkan, Sayman...\"></div>\n      </div>\n      <div class=\"form-grid-2\">\n        <div class=\"form-group\"><label>Adı Soyadı *</label><input type=\"text\" id=\"mgmtName\" class=\"form-control\" placeholder=\"Ad Soyad...\"></div>\n        <div class=\"form-group\"><label>Gösterim Sırası</label><input type=\"number\" id=\"mgmtOrder\" class=\"form-control\" value=\"10\"></div>\n      </div>\n      <div class=\"modal-footer\"><button type=\"button\" class=\"btn-cancel\" onclick=\"closeModal('modalManagement')\">İptal</button><button type=\"button\" class=\"btn-save\" onclick=\"saveManagementRecord()\"><i class=\"fas fa-check\"></i> Kaydet</button></div>\n    </div>\n  </div>\n  <div class=\"modal-overlay\" id=\"modalDocument\">\n    <div class=\"modal-card\">\n      <div class=\"modal-header\"><h3 id=\"docModalTitle\"><i class=\"fas fa-file-pdf\"></i> Belge Düzenle</h3><button class=\"modal-close\" onclick=\"closeModal('modalDocument')\">&times;</button></div>\n      <input type=\"hidden\" id=\"docId\">\n      <div class=\"form-group\"><label>Belge Başlığı *</label><input type=\"text\" id=\"docTitle\" class=\"form-control\" placeholder=\"Örn: Güncel Tüzük Dosyası\"></div>\n      <div class=\"form-grid-2\">\n        <div class=\"form-group\"><label>Görüntüleneceği Sayfa</label><select id=\"docCategory\" class=\"form-control\"><option value=\"tuzuk\">Tüzük Sayfası (bylaws.html)</option><option value=\"uyelik\">Üyelik Sayfası (membership.html)</option><option value=\"diger\">Diğer Resmi Belgeler</option></select></div>\n        <div class=\"form-group\"><label>Dosya Bağlantısı</label><input type=\"text\" id=\"docUrl\" class=\"form-control\" placeholder=\"/belgeler/...pdf veya https://...\"></div>\n      </div>\n      <div class=\"form-group\"><label>Belge Açıklaması</label><textarea id=\"docDescription\" class=\"form-control\" rows=\"2\" placeholder=\"Belge hakkında açıklama...\"></textarea></div>\n      <div class=\"modal-footer\"><button type=\"button\" class=\"btn-cancel\" onclick=\"closeModal('modalDocument')\">İptal</button><button type=\"button\" class=\"btn-save\" onclick=\"saveDocumentRecord()\"><i class=\"fas fa-check\"></i> Kaydet</button></div>\n    </div>\n  </div>\n  <div class=\"toast-box\" id=\"toast\"></div>\n  <script src=\"https://cdn.quilljs.com/1.3.6/quill.min.js\"></script>\n  <script>\n    var currentAdminKey = sessionStorage.getItem(\"havacilar_adm_session\") || \"\";\n    var fullData = { news: [], activities: [], departed: [], management: [], documents: [], settings: [] };\n    var newsQuillEditor = null;\n    var actQuillEditor = null;\n    function checkSession() {\n      if (currentAdminKey) {\n        document.getElementById(\"loginScreen\").style.display = \"none\";\n        document.getElementById(\"mainApp\").style.display = \"flex\";\n        initQuill();\n        loadAllAdminData();\n      } else {\n        document.getElementById(\"loginScreen\").style.display = \"flex\";\n        document.getElementById(\"mainApp\").style.display = \"none\";\n      }\n    }\n    function doLogin() {\n      var pass = document.getElementById(\"inputPass\").value.trim();\n      var errEl = document.getElementById(\"loginErrText\");\n      var btn = document.getElementById(\"btnLogin\");\n      if (!pass) { errEl.textContent = \"Lütfen şifrenizi giriniz.\"; errEl.style.display = \"block\"; return; }\n      errEl.style.display = \"none\";\n      btn.disabled = true;\n      btn.innerHTML = '<i class=\"fas fa-spinner fa-spin\"></i> Giriş Yapılıyor...';\n      google.script.run\n        .withSuccessHandler(function(resStr) {\n          btn.disabled = false;\n          btn.innerHTML = '<i class=\"fas fa-lock-open\"></i> Güvenli Giriş Yap';\n          var res = JSON.parse(resStr);\n          if (res.status === \"success\") {\n            currentAdminKey = pass;\n            sessionStorage.setItem(\"havacilar_adm_session\", pass);\n            checkSession();\n          } else {\n            errEl.textContent = res.message || \"Hatalı şifre!\";\n            errEl.style.display = \"block\";\n          }\n        })\n        .withFailureHandler(function(err) {\n          btn.disabled = false;\n          btn.innerHTML = '<i class=\"fas fa-lock-open\"></i> Güvenli Giriş Yap';\n          errEl.textContent = \"Bağlantı hatası: \" + err.toString();\n          errEl.style.display = \"block\";\n        })\n        .verifyAdminPassword(pass);\n    }\n    function doLogout() {\n      sessionStorage.removeItem(\"havacilar_adm_session\");\n      currentAdminKey = \"\";\n      checkSession();\n    }\n    function initQuill() {\n      if (!newsQuillEditor) { newsQuillEditor = new Quill(\"#newsQuill\", { theme: \"snow\", placeholder: \"Duyuru metnini yazınız...\" }); }\n      if (!actQuillEditor) { actQuillEditor = new Quill(\"#actQuill\", { theme: \"snow\", placeholder: \"Faaliyet detaylarını yazınız...\" }); }\n    }\n    function switchTab(tabId) {\n      document.querySelectorAll(\".tab-pane\").forEach(function(p) { p.style.display = \"none\"; });\n      document.querySelectorAll(\".nav-item\").forEach(function(i) { i.classList.remove(\"active\"); });\n      var targetPane = document.getElementById(\"tab-\" + tabId);\n      if (targetPane) targetPane.style.display = \"block\";\n      var navItems = document.querySelectorAll(\".nav-item\");\n      var map = { \"news\": 0, \"activities\": 1, \"departed\": 2, \"management\": 3, \"documents\": 4, \"settings\": 5 };\n      if (map[tabId] !== undefined && navItems[map[tabId]]) navItems[map[tabId]].classList.add(\"active\");\n    }\n    function loadAllAdminData() {\n      showToast(\"Veriler güncelleniyor...\", \"info\");\n      google.script.run\n        .withSuccessHandler(function(resStr) {\n          var res = JSON.parse(resStr);\n          if (res.status === \"success\") {\n            fullData = res.data;\n            renderAllTables();\n            populateSettingsForm();\n            showToast(\"Veriler hazır! ✓\", \"success\");\n          } else {\n            showToast(\"Hata: \" + res.message, \"error\");\n          }\n        })\n        .withFailureHandler(function(err) {\n          showToast(\"Bağlantı hatası: \" + err.toString(), \"error\");\n        })\n        .getAdminFullData(currentAdminKey);\n    }\n    function renderAllTables() {\n      renderNewsTable(fullData.news);\n      renderActsTable(fullData.activities);\n      renderDepTable(fullData.departed);\n      renderMgmtTable(fullData.management);\n      renderDocsTable(fullData.documents);\n    }\n    function renderNewsTable(items) {\n      var tbody = document.getElementById(\"newsTableBody\");\n      if (!items || !items.length) {\n        tbody.innerHTML = '<tr><td colspan=\"6\" style=\"text-align:center; padding:2rem; color:var(--muted);\">Kayıt bulunamadı.</td></tr>';\n        return;\n      }\n      tbody.innerHTML = items.map(function(item, idx) {\n        var isPub = (item[\"Durum\"] === \"Yayınlandı\");\n        var badge = isPub ? '<span class=\"badge badge-pub\">Yayında</span>' : '<span class=\"badge badge-draft\">Taslak</span>';\n        var homeBadge = (item[\"Ana Sayfada Göster\"] === \"Evet\") ? '<span style=\"color:#16a34a; font-weight:700;\"><i class=\"fas fa-check\"></i> Evet</span>' : '<span style=\"color:var(--muted);\">Hayır</span>';\n        return '<tr>' +\n          '<td><strong>' + escapeHtml(item[\"Başlık\"]) + '</strong></td>' +\n          '<td>' + escapeHtml(item[\"Kategori\"] || \"-\") + '</td>' +\n          '<td>' + (item[\"Tarih_display\"] || item[\"Tarih\"] || \"-\") + '</td>' +\n          '<td>' + homeBadge + '</td>' +\n          '<td>' + badge + '</td>' +\n          '<td style=\"text-align: right;\">' +\n            '<div class=\"action-btns\">' +\n              '<button class=\"btn-act\" onclick=\"editNews(' + idx + ')\"><i class=\"fas fa-edit\"></i> Düzenle</button>' +\n              '<button class=\"btn-act danger\" onclick=\"deleteNewsItem(' + idx + ')\"><i class=\"fas fa-trash\"></i></button>' +\n            '</div>' +\n          '</td>' +\n        '</tr>';\n      }).join(\"\");\n    }\n    function renderActsTable(items) {\n      var tbody = document.getElementById(\"actsTableBody\");\n      if (!items || !items.length) {\n        tbody.innerHTML = '<tr><td colspan=\"6\" style=\"text-align:center; padding:2rem; color:var(--muted);\">Kayıt bulunamadı.</td></tr>';\n        return;\n      }\n      tbody.innerHTML = items.map(function(item, idx) {\n        var isPub = (item[\"Durum\"] === \"Yayınlandı\");\n        var badge = isPub ? '<span class=\"badge badge-pub\">Yayında</span>' : '<span class=\"badge badge-draft\">Taslak</span>';\n        var photoCount = String(item[\"Fotoğraflar\"] || \"\").split(/[\\n,]+/).filter(Boolean).length;\n        return '<tr>' +\n          '<td><strong>' + escapeHtml(item[\"Başlık\"]) + '</strong></td>' +\n          '<td><span class=\"badge\" style=\"background:#f1f5f9; color:var(--navy);\">' + escapeHtml(item[\"Kategori\"] || \"-\") + '</span></td>' +\n          '<td>' + escapeHtml(item[\"Tarih\"] || \"-\") + '</td>' +\n          '<td>' + (photoCount > 0 ? photoCount + \" Fotoğraf\" : \"-\") + '</td>' +\n          '<td>' + badge + '</td>' +\n          '<td style=\"text-align: right;\">' +\n            '<div class=\"action-btns\">' +\n              '<button class=\"btn-act\" onclick=\"editActivity(' + idx + ')\"><i class=\"fas fa-edit\"></i> Düzenle</button>' +\n              '<button class=\"btn-act danger\" onclick=\"deleteActItem(' + idx + ')\"><i class=\"fas fa-trash\"></i></button>' +\n            '</div>' +\n          '</td>' +\n        '</tr>';\n      }).join(\"\");\n    }\n    function renderDepTable(items) {\n      var tbody = document.getElementById(\"depTableBody\");\n      if (!items || !items.length) {\n        tbody.innerHTML = '<tr><td colspan=\"8\" style=\"text-align:center; padding:2rem; color:var(--muted);\">Kayıt bulunamadı.</td></tr>';\n        return;\n      }\n      tbody.innerHTML = items.map(function(item, idx) {\n        var isSehit = (item[\"Şehit\"] === \"Evet\");\n        var statusBadge = isSehit ? '<span class=\"badge badge-sehit\"><i class=\"fas fa-star-and-crescent\"></i> ŞEHİT</span>' : '<span style=\"color:var(--muted); font-size:0.8rem;\">Vefat</span>';\n        return '<tr>' +\n          '<td><strong>' + (item[\"No\"] || (idx + 1)) + '</strong></td>' +\n          '<td>' + escapeHtml(item[\"Rütbe / Sınıf\"] || \"-\") + '</td>' +\n          '<td><strong>' + escapeHtml(item[\"Adı\"]) + \" \" + escapeHtml(item[\"Soyadı\"]) + '</strong></td>' +\n          '<td><code>' + escapeHtml(item[\"Sicil No\"] || \"-\") + '</code></td>' +\n          '<td>' + escapeHtml(item[\"Vefat Tarihi\"] || \"-\") + '</td>' +\n          '<td>' + escapeHtml(item[\"Defin Yeri\"] || \"-\") + '</td>' +\n          '<td>' + statusBadge + '</td>' +\n          '<td style=\"text-align: right;\">' +\n            '<div class=\"action-btns\">' +\n              '<button class=\"btn-act\" onclick=\"editDeparted(' + idx + ')\"><i class=\"fas fa-edit\"></i> Düzenle</button>' +\n              '<button class=\"btn-act danger\" onclick=\"deleteDepItem(' + idx + ')\"><i class=\"fas fa-trash\"></i></button>' +\n            '</div>' +\n          '</td>' +\n        '</tr>';\n      }).join(\"\");\n    }\n    function renderMgmtTable(items) {\n      var tbody = document.getElementById(\"mgmtTableBody\");\n      if (!items || !items.length) {\n        tbody.innerHTML = '<tr><td colspan=\"5\" style=\"text-align:center; padding:2rem; color:var(--muted);\">Kayıt bulunamadı.</td></tr>';\n        return;\n      }\n      tbody.innerHTML = items.map(function(item, idx) {\n        return '<tr>' +\n          '<td><span class=\"badge\" style=\"background:#e0f2fe; color:#0369a1;\">' + escapeHtml(item[\"Kurul Türü\"] || \"-\") + '</span></td>' +\n          '<td><strong>' + escapeHtml(item[\"Görevi\"] || \"-\") + '</strong></td>' +\n          '<td>' + escapeHtml(item[\"Adı Soyadı\"] || \"-\") + '</td>' +\n          '<td>' + (item[\"Sıra\"] || \"-\") + '</td>' +\n          '<td style=\"text-align: right;\">' +\n            '<div class=\"action-btns\">' +\n              '<button class=\"btn-act\" onclick=\"editManagement(' + idx + ')\"><i class=\"fas fa-edit\"></i> Düzenle</button>' +\n              '<button class=\"btn-act danger\" onclick=\"deleteMgmtItem(' + idx + ')\"><i class=\"fas fa-trash\"></i></button>' +\n            '</div>' +\n          '</td>' +\n        '</tr>';\n      }).join(\"\");\n    }\n    function renderDocsTable(items) {\n      var tbody = document.getElementById(\"docsTableBody\");\n      if (!items || !items.length) {\n        tbody.innerHTML = '<tr><td colspan=\"5\" style=\"text-align:center; padding:2rem; color:var(--muted);\">Kayıt bulunamadı.</td></tr>';\n        return;\n      }\n      tbody.innerHTML = items.map(function(item, idx) {\n        var link = item[\"Dosya URL\"] ? '<a href=\"' + item[\"Dosya URL\"] + '\" target=\"_blank\" style=\"color:var(--navy); font-weight:700;\"><i class=\"fas fa-file-pdf\"></i> Dosyayı Aç</a>' : \"-\";\n        return '<tr>' +\n          '<td><strong>' + escapeHtml(item[\"Başlık\"] || \"-\") + '</strong></td>' +\n          '<td><span class=\"badge\" style=\"background:#fef3c7; color:#92400e;\">' + escapeHtml(item[\"Kategori\"] || \"-\") + '</span></td>' +\n          '<td>' + link + '</td>' +\n          '<td>' + escapeHtml(item[\"Açıklama\"] || \"-\") + '</td>' +\n          '<td style=\"text-align: right;\">' +\n            '<div class=\"action-btns\">' +\n              '<button class=\"btn-act\" onclick=\"editDocument(' + idx + ')\"><i class=\"fas fa-edit\"></i> Düzenle</button>' +\n              '<button class=\"btn-act danger\" onclick=\"deleteDocItem(' + idx + ')\"><i class=\"fas fa-trash\"></i></button>' +\n            '</div>' +\n          '</td>' +\n        '</tr>';\n      }).join(\"\");\n    }\n    function populateSettingsForm() {\n      var s = fullData.settings || [];\n      var dict = {};\n      s.forEach(function(row) { dict[row[\"Anahtar\"]] = row[\"Değer\"]; });\n      var fields = [\"bank_name\", \"iban\", \"iban_receiver\", \"iban_note\", \"phone\", \"email\", \"address\", \"derbis_no\", \"tescil_no\", \"vergi_no\", \"mersis_no\"];\n      fields.forEach(function(f) {\n        var el = document.getElementById(\"set_\" + f);\n        if (el) el.value = dict[f] || \"\";\n      });\n    }\n    function saveSettingsForm() {\n      var payload = {\n        bank_name: document.getElementById(\"set_bank_name\").value.trim(),\n        iban: document.getElementById(\"set_iban\").value.trim(),\n        iban_receiver: document.getElementById(\"set_iban_receiver\").value.trim(),\n        iban_note: document.getElementById(\"set_iban_note\").value.trim(),\n        phone: document.getElementById(\"set_phone\").value.trim(),\n        email: document.getElementById(\"set_email\").value.trim(),\n        address: document.getElementById(\"set_address\").value.trim(),\n        derbis_no: document.getElementById(\"set_derbis_no\").value.trim(),\n        tescil_no: document.getElementById(\"set_tescil_no\").value.trim(),\n        vergi_no: document.getElementById(\"set_vergi_no\").value.trim(),\n        mersis_no: document.getElementById(\"set_mersis_no\").value.trim()\n      };\n      showToast(\"Ayarlar kaydediliyor...\", \"info\");\n      google.script.run\n        .withSuccessHandler(function(resStr) {\n          var res = JSON.parse(resStr);\n          if (res.status === \"success\") {\n            showToast(\"Genel ayarlar başarıyla kaydedildi! ✓\", \"success\");\n            loadAllAdminData();\n          } else {\n            showToast(\"Hata: \" + res.message, \"error\");\n          }\n        })\n        .withFailureHandler(function(err) {\n          showToast(\"Kayıt hatası: \" + err.toString(), \"error\");\n        })\n        .saveAdminSettings(payload, currentAdminKey);\n    }\n    function closeModal(id) {\n      document.getElementById(id).style.display = \"none\";\n    }\n    function openNewsModal() {\n      document.getElementById(\"newsId\").value = \"\";\n      document.getElementById(\"newsModalTitle\").innerHTML = '<i class=\"fas fa-plus-circle\"></i> Yeni Duyuru Ekle';\n      document.getElementById(\"newsTitle\").value = \"\";\n      document.getElementById(\"newsCategory\").value = \"Genel Duyuru\";\n      document.getElementById(\"newsDate\").valueAsDate = new Date();\n      document.getElementById(\"newsShowHome\").value = \"Evet\";\n      document.getElementById(\"newsCover\").value = \"\";\n      document.getElementById(\"newsStatus\").value = \"Yayınlandı\";\n      if (newsQuillEditor) newsQuillEditor.root.innerHTML = \"\";\n      document.getElementById(\"modalNews\").style.display = \"flex\";\n    }\n    function editNews(idx) {\n      var item = fullData.news[idx];\n      if (!item) return;\n      document.getElementById(\"newsId\").value = item[\"ID\"];\n      document.getElementById(\"newsModalTitle\").innerHTML = '<i class=\"fas fa-edit\"></i> Duyuruyu Düzenle';\n      document.getElementById(\"newsTitle\").value = item[\"Başlık\"] || \"\";\n      document.getElementById(\"newsCategory\").value = item[\"Kategori\"] || \"\";\n      document.getElementById(\"newsDate\").value = item[\"Tarih\"] || \"\";\n      document.getElementById(\"newsShowHome\").value = item[\"Ana Sayfada Göster\"] || \"Evet\";\n      document.getElementById(\"newsCover\").value = item[\"Kapak Görseli\"] || \"\";\n      document.getElementById(\"newsStatus\").value = item[\"Durum\"] || \"Yayınlandı\";\n      if (newsQuillEditor) newsQuillEditor.root.innerHTML = item[\"İçerik\"] || \"\";\n      document.getElementById(\"modalNews\").style.display = \"flex\";\n    }\n    function saveNewsRecord() {\n      var title = document.getElementById(\"newsTitle\").value.trim();\n      if (!title) { showToast(\"Lütfen duyuru başlığını giriniz.\", \"error\"); return; }\n      var payload = {\n        prefix: \"duyuru\",\n        ID: document.getElementById(\"newsId\").value,\n        \"Başlık\": title,\n        \"Kategori\": document.getElementById(\"newsCategory\").value.trim(),\n        \"Tarih\": document.getElementById(\"newsDate\").value,\n        \"Kapak Görseli\": document.getElementById(\"newsCover\").value.trim(),\n        \"İçerik\": newsQuillEditor ? newsQuillEditor.root.innerHTML : \"\",\n        \"Ana Sayfada Göster\": document.getElementById(\"newsShowHome\").value,\n        \"Sıra\": 10,\n        \"Durum\": document.getElementById(\"newsStatus\").value\n      };\n      sendSaveRequest(\"Duyurular\", payload, \"modalNews\");\n    }\n    function openActivityModal() {\n      document.getElementById(\"actId\").value = \"\";\n      document.getElementById(\"actModalTitle\").innerHTML = '<i class=\"fas fa-plus-circle\"></i> Yeni Faaliyet Ekle';\n      document.getElementById(\"actTitle\").value = \"\";\n      document.getElementById(\"actCategory\").value = \"Eğitime Destek\";\n      document.getElementById(\"actDate\").value = new Date().getFullYear().toString();\n      document.getElementById(\"actSummary\").value = \"\";\n      document.getElementById(\"actPhotos\").value = \"\";\n      document.getElementById(\"actVideo\").value = \"\";\n      document.getElementById(\"actStatus\").value = \"Yayınlandı\";\n      if (actQuillEditor) actQuillEditor.root.innerHTML = \"\";\n      document.getElementById(\"modalActivity\").style.display = \"flex\";\n    }\n    function editActivity(idx) {\n      var item = fullData.activities[idx];\n      if (!item) return;\n      document.getElementById(\"actId\").value = item[\"ID\"];\n      document.getElementById(\"actModalTitle\").innerHTML = '<i class=\"fas fa-edit\"></i> Faaliyeti Düzenle';\n      document.getElementById(\"actTitle\").value = item[\"Başlık\"] || \"\";\n      document.getElementById(\"actCategory\").value = item[\"Kategori\"] || \"Eğitime Destek\";\n      document.getElementById(\"actDate\").value = item[\"Tarih\"] || \"\";\n      document.getElementById(\"actSummary\").value = item[\"Özet\"] || \"\";\n      document.getElementById(\"actPhotos\").value = item[\"Fotoğraflar\"] || \"\";\n      document.getElementById(\"actVideo\").value = item[\"Video\"] || \"\";\n      document.getElementById(\"actStatus\").value = item[\"Durum\"] || \"Yayınlandı\";\n      if (actQuillEditor) actQuillEditor.root.innerHTML = item[\"İçerik\"] || \"\";\n      document.getElementById(\"modalActivity\").style.display = \"flex\";\n    }\n    function saveActivityRecord() {\n      var title = document.getElementById(\"actTitle\").value.trim();\n      if (!title) { showToast(\"Lütfen faaliyet başlığını giriniz.\", \"error\"); return; }\n      var payload = {\n        prefix: \"faaliyet\",\n        ID: document.getElementById(\"actId\").value,\n        \"Başlık\": title,\n        \"Kategori\": document.getElementById(\"actCategory\").value,\n        \"Tarih\": document.getElementById(\"actDate\").value.trim(),\n        \"Özet\": document.getElementById(\"actSummary\").value.trim(),\n        \"İçerik\": actQuillEditor ? actQuillEditor.root.innerHTML : \"\",\n        \"Fotoğraflar\": document.getElementById(\"actPhotos\").value.trim(),\n        \"Video\": document.getElementById(\"actVideo\").value.trim(),\n        \"Sıra\": 10,\n        \"Durum\": document.getElementById(\"actStatus\").value\n      };\n      sendSaveRequest(\"Faaliyetler\", payload, \"modalActivity\");\n    }\n    function openDepartedModal() {\n      document.getElementById(\"depId\").value = \"\";\n      document.getElementById(\"depModalTitle\").innerHTML = '<i class=\"fas fa-user-plus\"></i> Yeni Vefat Kaydı Ekle';\n      document.getElementById(\"depNo\").value = (fullData.departed.length + 1);\n      document.getElementById(\"depRank\").value = \"\";\n      document.getElementById(\"depSicil\").value = \"\";\n      document.getElementById(\"depName\").value = \"\";\n      document.getElementById(\"depSurname\").value = \"\";\n      document.getElementById(\"depLeft\").value = \"\";\n      document.getElementById(\"depDied\").value = \"\";\n      document.getElementById(\"depSehit\").value = \"Hayır\";\n      document.getElementById(\"depBurial\").value = \"\";\n      document.getElementById(\"depNote\").value = \"-\";\n      document.getElementById(\"modalDeparted\").style.display = \"flex\";\n    }\n    function editDeparted(idx) {\n      var item = fullData.departed[idx];\n      if (!item) return;\n      document.getElementById(\"depId\").value = item[\"ID\"];\n      document.getElementById(\"depModalTitle\").innerHTML = '<i class=\"fas fa-edit\"></i> Vefat Kaydını Düzenle';\n      document.getElementById(\"depNo\").value = item[\"No\"] || (idx + 1);\n      document.getElementById(\"depRank\").value = item[\"Rütbe / Sınıf\"] || \"\";\n      document.getElementById(\"depSicil\").value = item[\"Sicil No\"] || \"\";\n      document.getElementById(\"depName\").value = item[\"Adı\"] || \"\";\n      document.getElementById(\"depSurname\").value = item[\"Soyadı\"] || \"\";\n      document.getElementById(\"depLeft\").value = item[\"Ayrılış Tarihi\"] || \"\";\n      document.getElementById(\"depDied\").value = item[\"Vefat Tarihi\"] || \"\";\n      document.getElementById(\"depSehit\").value = (item[\"Şehit\"] === \"Evet\") ? \"Evet\" : \"Hayır\";\n      document.getElementById(\"depBurial\").value = item[\"Defin Yeri\"] || \"\";\n      document.getElementById(\"depNote\").value = item[\"Not\"] || \"-\";\n      document.getElementById(\"modalDeparted\").style.display = \"flex\";\n    }\n    function saveDepartedRecord() {\n      var name = document.getElementById(\"depName\").value.trim();\n      var surname = document.getElementById(\"depSurname\").value.trim();\n      if (!name || !surname) { showToast(\"Lütfen Ad ve Soyad giriniz.\", \"error\"); return; }\n      var payload = {\n        prefix: \"dep\",\n        ID: document.getElementById(\"depId\").value,\n        \"No\": parseInt(document.getElementById(\"depNo\").value, 10) || 1,\n        \"Rütbe / Sınıf\": document.getElementById(\"depRank\").value.trim(),\n        \"Adı\": name,\n        \"Soyadı\": surname,\n        \"Sicil No\": document.getElementById(\"depSicil\").value.trim(),\n        \"Ayrılış Tarihi\": document.getElementById(\"depLeft\").value.trim(),\n        \"Vefat Tarihi\": document.getElementById(\"depDied\").value.trim(),\n        \"Defin Yeri\": document.getElementById(\"depBurial\").value.trim(),\n        \"Şehit\": document.getElementById(\"depSehit\").value,\n        \"Not\": document.getElementById(\"depNote\").value.trim(),\n        \"Sıra\": parseInt(document.getElementById(\"depNo\").value, 10) || 1\n      };\n      sendSaveRequest(\"Vefat_Edenler\", payload, \"modalDeparted\");\n    }\n    function openManagementModal() {\n      document.getElementById(\"mgmtId\").value = \"\";\n      document.getElementById(\"mgmtModalTitle\").innerHTML = '<i class=\"fas fa-plus-circle\"></i> Yeni Kurul Üyesi Ekle';\n      document.getElementById(\"mgmtBoardType\").value = \"Yönetim Kurulu\";\n      document.getElementById(\"mgmtRole\").value = \"Üye\";\n      document.getElementById(\"mgmtName\").value = \"\";\n      document.getElementById(\"mgmtOrder\").value = 10;\n      document.getElementById(\"modalManagement\").style.display = \"flex\";\n    }\n    function editManagement(idx) {\n      var item = fullData.management[idx];\n      if (!item) return;\n      document.getElementById(\"mgmtId\").value = item[\"ID\"];\n      document.getElementById(\"mgmtModalTitle\").innerHTML = '<i class=\"fas fa-edit\"></i> Kurul Üyesini Düzenle';\n      document.getElementById(\"mgmtBoardType\").value = item[\"Kurul Türü\"] || \"Yönetim Kurulu\";\n      document.getElementById(\"mgmtRole\").value = item[\"Görevi\"] || \"\";\n      document.getElementById(\"mgmtName\").value = item[\"Adı Soyadı\"] || \"\";\n      document.getElementById(\"mgmtOrder\").value = item[\"Sıra\"] || 10;\n      document.getElementById(\"modalManagement\").style.display = \"flex\";\n    }\n    function saveManagementRecord() {\n      var name = document.getElementById(\"mgmtName\").value.trim();\n      if (!name) { showToast(\"Lütfen üyenin adını ve soyadını giriniz.\", \"error\"); return; }\n      var payload = {\n        prefix: \"mgmt\",\n        ID: document.getElementById(\"mgmtId\").value,\n        \"Kurul Türü\": document.getElementById(\"mgmtBoardType\").value,\n        \"Görevi\": document.getElementById(\"mgmtRole\").value.trim(),\n        \"Adı Soyadı\": name,\n        \"Sıra\": parseInt(document.getElementById(\"mgmtOrder\").value, 10) || 10\n      };\n      sendSaveRequest(\"Yonetim_Kurulu\", payload, \"modalManagement\");\n    }\n    function openDocModal() {\n      document.getElementById(\"docId\").value = \"\";\n      document.getElementById(\"docModalTitle\").innerHTML = '<i class=\"fas fa-plus-circle\"></i> Yeni Belge Ekle';\n      document.getElementById(\"docTitle\").value = \"\";\n      document.getElementById(\"docCategory\").value = \"tuzuk\";\n      document.getElementById(\"docUrl\").value = \"\";\n      document.getElementById(\"docDescription\").value = \"\";\n      document.getElementById(\"modalDocument\").style.display = \"flex\";\n    }\n    function editDocument(idx) {\n      var item = fullData.documents[idx];\n      if (!item) return;\n      document.getElementById(\"docId\").value = item[\"ID\"];\n      document.getElementById(\"docModalTitle\").innerHTML = '<i class=\"fas fa-edit\"></i> Belgeyi Düzenle';\n      document.getElementById(\"docTitle\").value = item[\"Başlık\"] || \"\";\n      document.getElementById(\"docCategory\").value = item[\"Kategori\"] || \"tuzuk\";\n      document.getElementById(\"docUrl\").value = item[\"Dosya URL\"] || \"\";\n      document.getElementById(\"docDescription\").value = item[\"Açıklama\"] || \"\";\n      document.getElementById(\"modalDocument\").style.display = \"flex\";\n    }\n    function saveDocumentRecord() {\n      var title = document.getElementById(\"docTitle\").value.trim();\n      if (!title) { showToast(\"Lütfen belge başlığını giriniz.\", \"error\"); return; }\n      var payload = {\n        prefix: \"doc\",\n        ID: document.getElementById(\"docId\").value,\n        \"Başlık\": title,\n        \"Kategori\": document.getElementById(\"docCategory\").value,\n        \"Dosya URL\": document.getElementById(\"docUrl\").value.trim(),\n        \"Açıklama\": document.getElementById(\"docDescription\").value.trim(),\n        \"Sıra\": 10\n      };\n      sendSaveRequest(\"Belgeler\", payload, \"modalDocument\");\n    }\n    function deleteNewsItem(idx) { var item = fullData.news[idx]; if (item) deleteRecordItem('Duyurular', item['ID']); }\n    function deleteActItem(idx) { var item = fullData.activities[idx]; if (item) deleteRecordItem('Faaliyetler', item['ID']); }\n    function deleteDepItem(idx) { var item = fullData.departed[idx]; if (item) deleteRecordItem('Vefat_Edenler', item['ID']); }\n    function deleteMgmtItem(idx) { var item = fullData.management[idx]; if (item) deleteRecordItem('Yonetim_Kurulu', item['ID']); }\n    function deleteDocItem(idx) { var item = fullData.documents[idx]; if (item) deleteRecordItem('Belgeler', item['ID']); }\n    function sendSaveRequest(table, payload, modalId) {\n      showToast(\"Kaydediliyor...\", \"info\");\n      google.script.run\n        .withSuccessHandler(function(resStr) {\n          var res = JSON.parse(resStr);\n          if (res.status === \"success\") {\n            showToast(\"Başarıyla kaydedildi! ✓\", \"success\");\n            closeModal(modalId);\n            loadAllAdminData();\n          } else {\n            showToast(\"Hata: \" + res.message, \"error\");\n          }\n        })\n        .withFailureHandler(function(err) {\n          showToast(\"Kayıt hatası: \" + err.toString(), \"error\");\n        })\n        .saveAdminRecord(table, payload, currentAdminKey);\n    }\n    function deleteRecordItem(table, id) {\n      if (!confirm(\"Bu kaydı silmek istediğinize emin misiniz?\")) return;\n      showToast(\"Kayıt siliniyor...\", \"info\");\n      google.script.run\n        .withSuccessHandler(function(resStr) {\n          var res = JSON.parse(resStr);\n          if (res.status === \"success\") {\n            showToast(\"Kayıt silindi. ✓\", \"success\");\n            loadAllAdminData();\n          } else {\n            showToast(\"Hata: \" + res.message, \"error\");\n          }\n        })\n        .withFailureHandler(function(err) {\n          showToast(\"Silme hatası: \" + err.toString(), \"error\");\n        })\n        .deleteAdminRecord(table, id, currentAdminKey);\n    }\n    function filterNews() {\n      var q = document.getElementById(\"searchNews\").value.toLowerCase();\n      var filtered = fullData.news.filter(function(item) {\n        return (item[\"Başlık\"] || \"\").toLowerCase().includes(q) || (item[\"Kategori\"] || \"\").toLowerCase().includes(q);\n      });\n      renderNewsTable(filtered);\n    }\n    function filterActivities() {\n      var q = document.getElementById(\"searchActs\").value.toLowerCase();\n      var filtered = fullData.activities.filter(function(item) {\n        return (item[\"Başlık\"] || \"\").toLowerCase().includes(q) || (item[\"Kategori\"] || \"\").toLowerCase().includes(q);\n      });\n      renderActsTable(filtered);\n    }\n    function filterDeparted() {\n      var q = document.getElementById(\"searchDep\").value.toLowerCase();\n      var filtered = fullData.departed.filter(function(item) {\n        var full = ((item[\"Adı\"] || \"\") + \" \" + (item[\"Soyadı\"] || \"\") + \" \" + (item[\"Sicil No\"] || \"\")).toLowerCase();\n        return full.includes(q);\n      });\n      renderDepTable(filtered);\n    }\n    function showToast(msg, type) {\n      var t = document.getElementById(\"toast\");\n      t.textContent = msg;\n      t.style.display = \"block\";\n      t.style.borderLeftColor = (type === \"success\" ? \"#22c55e\" : (type === \"error\" ? \"#ef4444\" : \"#c9a84c\"));\n      setTimeout(function() { t.style.display = \"none\"; }, 4000);\n    }\n    function escapeHtml(str) {\n      if (!str) return \"\";\n      return String(str).replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\");\n    }\n    window.onload = function() {\n      checkSession();\n    };\n  </script>\n</body>\n</html>";
 }
