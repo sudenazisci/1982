@@ -8545,3 +8545,57 @@ body .page-hero {
   border: 0;
 }
 
+/* Zengin Metin (Rich Text / Quill) İçerik Biçimlendirmesi */
+.act-block-desc.rich-content {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: #334155;
+  margin-top: 0.5rem;
+}
+
+.act-block-desc.rich-content p {
+  margin-bottom: 0.8rem;
+}
+
+.act-block-desc.rich-content p:last-child {
+  margin-bottom: 0;
+}
+
+.act-block-desc.rich-content h1,
+.act-block-desc.rich-content h2,
+.act-block-desc.rich-content h3 {
+  color: var(--navy);
+  margin: 1.1rem 0 0.5rem 0;
+  font-weight: 700;
+}
+
+.act-block-desc.rich-content h1 { font-size: 1.3rem; }
+.act-block-desc.rich-content h2 { font-size: 1.15rem; }
+.act-block-desc.rich-content h3 { font-size: 1.05rem; }
+
+.act-block-desc.rich-content ul,
+.act-block-desc.rich-content ol {
+  margin: 0.5rem 0 0.8rem 1.6rem;
+}
+
+.act-block-desc.rich-content li {
+  margin-bottom: 0.3rem;
+}
+
+.act-block-desc.rich-content blockquote {
+  border-left: 3px solid var(--gold);
+  padding-left: 1rem;
+  font-style: italic;
+  color: #475569;
+  margin: 0.8rem 0;
+  background: rgba(201, 168, 76, 0.05);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.act-block-desc.rich-content a {
+  color: var(--navy);
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+

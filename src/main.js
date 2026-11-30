@@ -582,15 +582,32 @@ function formatDisplayDate(dateStr) {
   return String(dateStr).trim();
 }
 
+function sanitizeRichHtml(html) {
+  if (!html) return '';
+  // Düz metinse paragrafa sar ve satır başlarını koru
+  if (!/<[a-z][\s\S]*>/i.test(html)) {
+    return `<p>${escapeHTML(html).replace(/\n/g, '<br>')}</p>`;
+  }
+  // XSS güvenliği: script ve zararlı öznitelikleri temizle, güvenli HTML biçimlendirmesini koru
+  return html
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+    .replace(/on\w+="[^"]*"/gi, '')
+    .replace(/on\w+='[^']*'/gi, '')
+    .replace(/javascript:/gi, '');
+}
+
 async function initDynamicActivities() {
   const container = document.getElementById('dynamicActivitiesList');
   if (!container) return;
 
-  const apiUrl = GOOGLE_APPS_SCRIPT_URL;
-  if (!apiUrl) {
-    // API URL henüz eklenmemişse statik faaliyetler kesintisiz görüntülenmeye devam eder
+  if (!GOOGLE_APPS_SCRIPT_URL) {
     return;
   }
+
+  const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=get_published`;
 
   try {
     const response = await fetch(apiUrl, {
@@ -620,7 +637,7 @@ function renderDynamicActivities(container, items) {
     blockEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
 
     const safeTitle = escapeHTML(item.title);
-    const safeDesc = escapeHTML(item.description);
+    const safeDesc = sanitizeRichHtml(item.description);
     const safeCategory = escapeHTML(item.category || 'Genel Faaliyet');
     const safeDate = escapeHTML(formatDisplayDate(item.date));
     const safeCaption = escapeHTML(item.caption);
@@ -635,7 +652,7 @@ function renderDynamicActivities(container, items) {
             ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
           </div>
           <h3>${safeTitle}</h3>
-          <p class="act-block-desc">${safeDesc}</p>
+          <div class="act-block-desc rich-content">${safeDesc}</div>
         </div>
       </div>
     `;

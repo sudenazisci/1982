@@ -16,7 +16,8 @@ export default defineConfig({
         main: resolve(process.cwd(), 'index.html'),
         departed: resolve(process.cwd(), 'departed.html'),
         membership: resolve(process.cwd(), 'membership.html'),
-        bylaws: resolve(process.cwd(), 'bylaws.html')
+        bylaws: resolve(process.cwd(), 'bylaws.html'),
+        admin: resolve(process.cwd(), 'admin.html')
       }
     }
   }
