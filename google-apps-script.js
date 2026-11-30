@@ -1,31 +1,31 @@
 /**
  * 1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği
- * Google Tabanlı Zengin İçerik Yönetim Paneli (CMS) & Web API
+ * Görsel Blok Tabanlı Sayfa & İçerik Yöneticisi (Block-Based CMS) & Web API
  * 
- * Sürüm: 2.1 (Tam Güvenlikli ve RPC Destekli)
+ * Sürüm: 3.0 (Google Sites Mantığında Modüler Bölüm / Blok Mimarisi)
  */
 
 // ==========================================
-// YÖNETİCİ GÜVENLİK AYARLARI
+// GÜVENLİK AYARLARI
 // ==========================================
 const ADMIN_PASSWORD = "1982Havacilar!";
 const AUTHORIZED_USER = "itsaygin@gmail.com";
 
 // ==========================================
-// HTTP ENDPOINTLERİ (GET & POST)
+// HTTP ENDPOINTLERİ
 // ==========================================
 
 function doGet(e) {
   e = e || { parameter: {} };
-  
-  // Web sitesi yayınlanan faaliyetleri çekmek istediğinde
+
+  // Web sitesi için herkese açık yayınlanmış blokları JSON olarak sun
   if (e.parameter.action === 'get_published' || (!e.parameter.view && e.parameter.format === 'json') || e.parameter.api === 'true') {
-    return getPublishedContentJson();
+    return getPublishedBlocksJson();
   }
 
-  // Tarayıcıdan açıldığında Yönetici Panelini HTML olarak sun
-  return HtmlService.createHtmlOutput(renderAdminPanelHtml())
-    .setTitle("1982 Havacılar Derneği - Güvenli Yönetim Paneli")
+  // Tarayıcıdan açıldığında Blok Yönetim Panelini (CMS) aç
+  return HtmlService.createHtmlOutput(renderBlockBuilderHtml())
+    .setTitle("1982 Havacılar Derneği - Sayfa & Bölüm Yöneticisi")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
@@ -40,14 +40,16 @@ function doPost(e) {
     }
 
     if (payload.adminKey !== ADMIN_PASSWORD) {
-      return jsonResponse({ status: "error", message: "Yetkisiz erişim! Yönetici şifresi geçersiz." });
+      return jsonResponse({ status: "error", message: "Yetkisiz erişim! Geçersiz şifre." });
     }
 
     const action = payload.action;
-    if (action === 'save_content') {
-      return jsonResponse(saveOrUpdateContentInternal(payload));
-    } else if (action === 'delete_content') {
-      return jsonResponse(deleteContentInternal(payload.id));
+    if (action === 'save_block') {
+      return jsonResponse(saveOrUpdateBlockInternal(payload));
+    } else if (action === 'delete_block') {
+      return jsonResponse(deleteBlockInternal(payload.id));
+    } else if (action === 'reorder_blocks') {
+      return jsonResponse(reorderBlocksInternal(payload.orders || []));
     } else if (action === 'upload_images') {
       return jsonResponse(uploadImagesInternal(payload.images || []));
     }
@@ -60,12 +62,8 @@ function doPost(e) {
 
 // ==========================================
 // YÖNETİM PANELİ SERVER FONKSİYONLARI (RPC)
-// google.script.run tarafından çağrılan güvenli metotlar
 // ==========================================
 
-/**
- * 1. Şifre Doğrulama
- */
 function verifyAdminPassword(pass) {
   if (String(pass || '').trim() === ADMIN_PASSWORD) {
     return JSON.stringify({ status: "success", message: "Giriş başarılı.", user: AUTHORIZED_USER });
@@ -73,65 +71,64 @@ function verifyAdminPassword(pass) {
   return JSON.stringify({ status: "error", message: "Hatalı şifre! Lütfen tekrar deneyiniz." });
 }
 
-/**
- * 2. Tüm İçerikleri Getir (Şifre Korumalı)
- */
-function getAdminContents(adminKey) {
+function getAdminBlocks(adminKey) {
   if (String(adminKey || '').trim() !== ADMIN_PASSWORD) {
     return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
   }
-  return JSON.stringify(getAllContentData());
+  return JSON.stringify(getAllBlocksData());
 }
 
-/**
- * 3. İçerik Kaydet / Güncelle (Şifre Korumalı)
- */
-function saveAdminContent(payload) {
+function saveAdminBlock(payload) {
   if (!payload || String(payload.adminKey || '').trim() !== ADMIN_PASSWORD) {
-    return JSON.stringify({ status: "error", message: "Yetkisiz erişim! Yönetici şifresi geçersiz." });
+    return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
   }
-  const result = saveOrUpdateContentInternal(payload);
-  return JSON.stringify(result);
+  return JSON.stringify(saveOrUpdateBlockInternal(payload));
 }
 
-/**
- * 4. İçerik Sil (Şifre Korumalı)
- */
-function deleteAdminContent(id, adminKey) {
+function deleteAdminBlock(id, adminKey) {
   if (String(adminKey || '').trim() !== ADMIN_PASSWORD) {
     return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
   }
-  const result = deleteContentInternal(id);
-  return JSON.stringify(result);
+  return JSON.stringify(deleteBlockInternal(id));
 }
 
-/**
- * 5. Fotoğraf Yükle (Şifre Korumalı)
- */
+function reorderAdminBlocks(orders, adminKey) {
+  if (String(adminKey || '').trim() !== ADMIN_PASSWORD) {
+    return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
+  }
+  return JSON.stringify(reorderBlocksInternal(orders));
+}
+
 function uploadAdminImages(images, adminKey) {
   if (String(adminKey || '').trim() !== ADMIN_PASSWORD) {
     return JSON.stringify({ status: "error", message: "Yetkisiz erişim!" });
   }
-  const result = uploadImagesInternal(images);
-  return JSON.stringify(result);
+  return JSON.stringify(uploadImagesInternal(images));
 }
 
 // ==========================================
-// E-TABLO VE GOOGLE DRIVE İÇ İŞLEMLERİ
+// E-TABLO VERİ TABANI YÖNETİMİ
 // ==========================================
 
-function getSheet() {
+function getBlocksSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName("İçerikler");
+  let sheet = ss.getSheetByName("Sayfa_Bloklari");
   if (!sheet) {
-    sheet = ss.getSheets()[0];
+    sheet = ss.insertSheet("Sayfa_Bloklari");
+    sheet.appendRow([
+      "ID", "Blok Türü", "Hedef Alan", "Başlık", "Alt Başlık / Etiket", 
+      "Tarih", "İçerik (HTML)", "Fotoğraflar", "Video", "Ek Not", "Yayın Durumu", "Sıra No", "Güncellenme"
+    ]);
   }
   return sheet;
 }
 
-function getPublishedContentJson() {
+/**
+ * Web sitesi için sadece yayınlanmış blokları döner
+ */
+function getPublishedBlocksJson() {
   try {
-    const sheet = getSheet();
+    const sheet = getBlocksSheet();
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) {
       return jsonResponse({ status: "success", count: 0, data: [] });
@@ -140,38 +137,36 @@ function getPublishedContentJson() {
     const items = [];
     for (let i = 1; i < data.length; i++) {
       const row = data[i];
-      const status = String(row[8] || '').trim().toLowerCase();
+      const status = String(row[10] || '').trim().toLowerCase();
 
       if (status !== 'yayınlandı' && status !== 'yayinlandi') {
         continue;
       }
 
-      const rawPhotos = String(row[5] || '');
+      const rawPhotos = String(row[7] || '');
       const photoUrls = processDrivePhotos(rawPhotos);
-      const rawVideo = String(row[7] || '');
+      const rawVideo = String(row[8] || '');
       const videoData = processYoutubeLink(rawVideo);
-      const orderVal = parseInt(row[9], 10);
+      const orderVal = parseInt(row[11], 10);
 
       items.push({
         id: row[0] || i,
-        rowNumber: i + 1,
-        title: String(row[1] || '').trim(),
-        category: String(row[2] || 'Genel Faaliyet').trim(),
-        date: formatDate(row[3]),
-        rawDate: row[3] instanceof Date ? row[3].toISOString() : String(row[3]),
-        description: String(row[4] || '').trim(),
+        blockType: String(row[1] || 'text').trim(),
+        targetArea: String(row[2] || 'activities').trim(),
+        title: String(row[3] || '').trim(),
+        subtitle: String(row[4] || '').trim(),
+        date: formatDate(row[5]),
+        content: String(row[6] || '').trim(),
         photos: photoUrls,
-        caption: String(row[6] || '').trim(),
         video: videoData,
+        caption: String(row[9] || '').trim(),
         status: 'Yayınlandı',
-        order: isNaN(orderVal) ? 9999 : orderVal
+        order: isNaN(orderVal) ? (i * 10) : orderVal
       });
     }
 
-    items.sort((a, b) => {
-      if (a.order !== b.order) return a.order - b.order;
-      return b.id - a.id;
-    });
+    // Sıralama: Sıra No küçükten büyüğe
+    items.sort((a, b) => a.order - b.order);
 
     return jsonResponse({ status: "success", count: items.length, data: items });
   } catch (err) {
@@ -179,60 +174,60 @@ function getPublishedContentJson() {
   }
 }
 
-function getAllContentData() {
+/**
+ * Yönetici paneli için tüm blokları döner
+ */
+function getAllBlocksData() {
   try {
-    const sheet = getSheet();
+    const sheet = getBlocksSheet();
     const data = sheet.getDataRange().getValues();
     const items = [];
 
     for (let i = 1; i < data.length; i++) {
       const row = data[i];
-      if (!row[1] && !row[4]) continue;
+      if (!row[0] && !row[3]) continue;
 
       items.push({
         id: row[0] || i,
         rowNumber: i + 1,
-        title: String(row[1] || '').trim(),
-        category: String(row[2] || 'Faaliyet').trim(),
-        date: formatDate(row[3]),
-        rawDate: row[3] instanceof Date ? Utilities.formatDate(row[3], "GMT+3", "yyyy-MM-dd") : String(row[3]),
-        description: String(row[4] || '').trim(),
-        photos: String(row[5] || '').split(/[\n,]+/).map(u => u.trim()).filter(Boolean),
-        caption: String(row[6] || '').trim(),
-        video: String(row[7] || '').trim(),
-        status: String(row[8] || 'Taslak').trim(),
-        order: row[9] || ''
+        blockType: String(row[1] || 'text').trim(),
+        targetArea: String(row[2] || 'activities').trim(),
+        title: String(row[3] || '').trim(),
+        subtitle: String(row[4] || '').trim(),
+        date: formatDate(row[5]),
+        rawDate: row[5] instanceof Date ? Utilities.formatDate(row[5], "GMT+3", "yyyy-MM-dd") : String(row[5]),
+        content: String(row[6] || '').trim(),
+        photos: String(row[7] || '').split(/[\n,]+/).map(u => u.trim()).filter(Boolean),
+        video: String(row[8] || '').trim(),
+        caption: String(row[9] || '').trim(),
+        status: String(row[10] || 'Taslak').trim(),
+        order: parseInt(row[11], 10) || (i * 10)
       });
     }
 
-    items.sort((a, b) => b.id - a.id);
+    items.sort((a, b) => a.order - b.order);
     return { status: "success", data: items };
   } catch (err) {
     return { status: "error", message: err.toString() };
   }
 }
 
-function saveOrUpdateContentInternal(payload) {
-  const sheet = getSheet();
+function saveOrUpdateBlockInternal(payload) {
+  const sheet = getBlocksSheet();
   const data = sheet.getDataRange().getValues();
 
-  if (data.length === 0 || !data[0][0]) {
-    sheet.appendRow([
-      "ID", "Başlık", "Kategori", "Tarih", "Açıklama (HTML)", 
-      "Fotoğraflar", "Fotoğraf Altı Notu", "Video", "Yayın Durumu", "Sıra No", "Zaman Damgası"
-    ]);
-  }
-
   const id = payload.id;
+  const blockType = payload.blockType || 'text';
+  const targetArea = payload.targetArea || 'activities';
   const title = payload.title || '';
-  const category = payload.category || 'Faaliyet';
+  const subtitle = payload.subtitle || '';
   const dateVal = payload.date ? new Date(payload.date) : new Date();
-  const description = payload.description || '';
+  const content = payload.content || '';
   const photos = Array.isArray(payload.photos) ? payload.photos.join('\n') : (payload.photos || '');
-  const caption = payload.caption || '';
   const video = payload.video || '';
+  const caption = payload.caption || '';
   const status = payload.status === 'Yayınlandı' ? 'Yayınlandı' : 'Taslak';
-  const order = payload.order ? parseInt(payload.order, 10) : '';
+  const order = payload.order ? parseInt(payload.order, 10) : (data.length * 10);
   const timestamp = new Date();
 
   let targetRow = -1;
@@ -246,31 +241,47 @@ function saveOrUpdateContentInternal(payload) {
   }
 
   if (targetRow !== -1) {
-    sheet.getRange(targetRow, 1, 1, 11).setValues([[
-      id, title, category, dateVal, description, photos, caption, video, status, order, timestamp
+    sheet.getRange(targetRow, 1, 1, 13).setValues([[
+      id, blockType, targetArea, title, subtitle, dateVal, content, photos, video, caption, status, order, timestamp
     ]]);
-    return { status: "success", message: "İçerik başarıyla güncellendi.", id: id };
+    return { status: "success", message: "Bölüm güncellendi.", id: id };
   } else {
-    const newId = new Date().getTime();
+    const newId = 'blk_' + new Date().getTime();
     sheet.appendRow([
-      newId, title, category, dateVal, description, photos, caption, video, status, order, timestamp
+      newId, blockType, targetArea, title, subtitle, dateVal, content, photos, video, caption, status, order, timestamp
     ]);
-    return { status: "success", message: "İçerik başarıyla kaydedildi.", id: newId };
+    return { status: "success", message: "Yeni bölüm eklendi.", id: newId };
   }
 }
 
-function deleteContentInternal(id) {
+function deleteBlockInternal(id) {
   if (!id) return { status: "error", message: "ID belirtilmedi." };
-  const sheet = getSheet();
+  const sheet = getBlocksSheet();
   const data = sheet.getDataRange().getValues();
 
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(id)) {
       sheet.deleteRow(i + 1);
-      return { status: "success", message: "İçerik başarıyla silindi." };
+      return { status: "success", message: "Bölüm silindi." };
     }
   }
-  return { status: "error", message: "Kayıt bulunamadı." };
+  return { status: "error", message: "Bölüm bulunamadı." };
+}
+
+function reorderBlocksInternal(orders) {
+  const sheet = getBlocksSheet();
+  const data = sheet.getDataRange().getValues();
+
+  orders.forEach(item => {
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(item.id)) {
+        sheet.getRange(i + 1, 12).setValue(item.order);
+        break;
+      }
+    }
+  });
+
+  return { status: "success", message: "Bölüm sıralaması kaydedildi." };
 }
 
 function uploadImagesInternal(images) {
@@ -290,7 +301,7 @@ function uploadImagesInternal(images) {
       const base64Data = imgObj.data.split(',')[1] || imgObj.data;
       const contentType = imgObj.type || 'image/jpeg';
       const decoded = Utilities.base64Decode(base64Data);
-      const fileName = `foto_${new Date().getTime()}_${idx + 1}.jpg`;
+      const fileName = `bolum_foto_${new Date().getTime()}_${idx + 1}.jpg`;
       const blob = Utilities.newBlob(decoded, contentType, fileName);
       const file = folder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -360,16 +371,16 @@ function jsonResponse(obj) {
 }
 
 // ==========================================
-// GÜVENLİK KORUMALI HTML YÖNETİM PANELİ
+// GÖRSEL BLOK YÖNETİCİSİ (BLOCK BUILDER UI)
 // ==========================================
-function renderAdminPanelHtml() {
+function renderBlockBuilderHtml() {
   return `<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>1982 Havacılar Derneği - Güvenli Yönetim Paneli</title>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <title>Sayfa & Bölüm Yöneticisi - 1982 Havacılar</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
   <style>
@@ -378,252 +389,336 @@ function renderAdminPanelHtml() {
       --navy-light: #1a2f4a;
       --gold: #c9a84c;
       --gold-dark: #9d7a30;
-      --bg: #f4f6f9;
+      --bg: #f1f5f9;
       --card: #ffffff;
-      --text: #1e293b;
+      --text: #0f172a;
+      --muted: #64748b;
       --border: #e2e8f0;
-      --radius: 10px;
+      --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Manrope', sans-serif; }
-    body { background-color: var(--bg); color: var(--text); min-height: 100vh; }
-    
+    body { background-color: var(--bg); color: var(--text); padding-bottom: 80px; }
+
+    /* Login Modal */
     .login-overlay {
-      position: fixed;
-      top: 0; left: 0; width: 100%; height: 100%;
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
       background: linear-gradient(135deg, #0d1b2a 0%, #1a2f4a 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 99999;
-      padding: 1rem;
+      display: flex; align-items: center; justify-content: center; z-index: 99999; padding: 1rem;
     }
     .login-card {
-      background: white;
-      border-radius: 14px;
-      padding: 2.5rem 2rem;
-      max-width: 420px;
-      width: 100%;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
-      text-align: center;
-      border-top: 5px solid var(--gold);
+      background: white; border-radius: 16px; padding: 2.5rem 2rem; max-width: 420px; width: 100%;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3); text-align: center; border-top: 5px solid var(--gold);
     }
-    .login-logo {
-      width: 60px; height: 60px; border-radius: 50%; background: var(--navy); color: var(--gold);
-      display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 800; margin: 0 auto 1rem auto;
-    }
-    .login-title { font-size: 1.3rem; font-weight: 800; color: var(--navy); margin-bottom: 0.3rem; }
-    .login-subtitle { font-size: 0.82rem; color: #64748b; margin-bottom: 1.5rem; }
-    .login-auth-box {
-      background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem; margin-bottom: 1.2rem;
-      font-size: 0.85rem; color: #334155; display: flex; align-items: center; gap: 0.6rem; justify-content: center;
-    }
-    .login-input {
-      width: 100%; padding: 0.85rem 1rem; border: 2px solid var(--border); border-radius: 8px;
-      font-size: 1rem; margin-bottom: 1rem; transition: all 0.2s;
-    }
+    .login-logo { width: 64px; height: 64px; border-radius: 50%; background: var(--navy); color: var(--gold); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 800; margin: 0 auto 1.2rem auto; }
+    .login-input { width: 100%; padding: 0.85rem 1rem; border: 2px solid var(--border); border-radius: 8px; font-size: 1rem; margin-bottom: 1rem; }
     .login-input:focus { outline: none; border-color: var(--navy); }
-    .btn-login {
-      width: 100%; padding: 0.85rem; background: var(--navy); color: white; border: none; border-radius: 8px;
-      font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.2s;
-    }
+    .btn-login { width: 100%; padding: 0.85rem; background: var(--navy); color: white; border: none; border-radius: 8px; font-weight: 700; font-size: 1rem; cursor: pointer; }
     .btn-login:hover { background: var(--navy-light); }
-    .btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
     .login-error { color: #dc2626; font-size: 0.85rem; margin-top: 0.8rem; display: none; font-weight: 600; }
 
-    .header {
-      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
-      color: white; padding: 1.25rem 2rem; display: flex; justify-content: space-between; align-items: center;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-bottom: 3px solid var(--gold);
+    /* Header */
+    .top-bar {
+      background: var(--navy); color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 3px solid var(--gold); position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.1);
     }
-    .header-brand { display: flex; align-items: center; gap: 1rem; }
-    .header-logo { width: 44px; height: 44px; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; color: var(--navy); }
-    .header-title h1 { font-size: 1.2rem; font-weight: 700; }
-    .header-title p { font-size: 0.8rem; color: #cbd5e1; }
-    .header-user { font-size: 0.85rem; background: rgba(255,255,255,0.1); padding: 0.4rem 0.8rem; border-radius: 20px; display: flex; align-items: center; gap: 0.5rem; }
-    .btn-logout { background: transparent; border: 1px solid rgba(255,255,255,0.3); color: white; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem; margin-left: 0.5rem; }
-    .btn-logout:hover { background: rgba(255,255,255,0.2); }
+    .top-brand { display: flex; align-items: center; gap: 0.8rem; font-size: 1.1rem; font-weight: 700; }
+    .top-actions { display: flex; align-items: center; gap: 1rem; }
+    .btn-add-section {
+      background: var(--gold); color: var(--navy); padding: 0.6rem 1.2rem; border-radius: 8px; font-weight: 700;
+      border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s;
+    }
+    .btn-add-section:hover { background: var(--gold-dark); color: white; }
+    .btn-logout { background: rgba(255,255,255,0.1); color: white; border: none; padding: 0.5rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
 
-    .container { max-width: 1080px; margin: 2rem auto; padding: 0 1rem; display: none; }
-    .card { background: var(--card); border-radius: var(--radius); padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; border: 1px solid var(--border); }
-    .card-title { font-size: 1.25rem; font-weight: 700; color: var(--navy); margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.6rem; border-bottom: 2px solid #f1f5f9; padding-bottom: 0.8rem; }
-    .card-title i { color: var(--gold); }
+    /* Main Container */
+    .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; display: none; }
+    .page-lead {
+      background: white; border-radius: var(--radius); padding: 1.5rem; margin-bottom: 2rem; border: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+    }
+    .page-lead-text h2 { font-size: 1.3rem; color: var(--navy); font-weight: 800; }
+    .page-lead-text p { font-size: 0.85rem; color: var(--muted); margin-top: 0.2rem; }
 
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.2rem; margin-bottom: 1.2rem; }
-    .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
-    .form-group label { font-size: 0.85rem; font-weight: 600; color: #475569; }
-    .form-control { padding: 0.75rem 0.9rem; border: 1.5px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
-    .form-control:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(13,27,42,0.1); }
-    #editor-container { height: 260px; background: white; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; font-size: 1rem; }
-    .ql-toolbar.ql-snow { border-top-left-radius: 6px; border-top-right-radius: 6px; border-color: var(--border); background: #f8fafc; }
+    /* Bölüm Kartları (Layout Canvas) */
+    .block-list { display: flex; flex-direction: column; gap: 1.2rem; }
+    .block-card {
+      background: white; border-radius: var(--radius); border: 2px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      padding: 1.4rem; display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; transition: all 0.2s;
+    }
+    .block-card:hover { border-color: #cbd5e1; box-shadow: 0 4px 14px rgba(0,0,0,0.08); }
+    .block-left { display: flex; align-items: center; gap: 1.2rem; flex: 1; }
+    .block-order-handle {
+      display: flex; flex-direction: column; gap: 4px; align-items: center;
+    }
+    .order-btn { background: #f8fafc; border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--muted); }
+    .order-btn:hover { background: var(--navy); color: white; }
+    .block-type-icon {
+      width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; flex-shrink: 0;
+    }
+    .icon-text { background: #e0f2fe; color: #0284c7; }
+    .icon-gallery { background: #fef3c7; color: #d97706; }
+    .icon-news { background: #fee2e2; color: #dc2626; }
+    .icon-video { background: #f3e8ff; color: #9333ea; }
+    .icon-activity { background: #dcfce7; color: #16a34a; }
+
+    .block-details h3 { font-size: 1.05rem; font-weight: 700; color: var(--navy); }
+    .block-details p { font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem; max-width: 500px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .block-tags { display: flex; gap: 0.5rem; margin-top: 0.4rem; align-items: center; }
+    .tag-type { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; background: #f1f5f9; padding: 2px 8px; border-radius: 4px; color: var(--navy); }
+    .tag-status { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+    .status-published { background: #dcfce7; color: #166534; }
+    .status-draft { background: #fef3c7; color: #92400e; }
+
+    .block-actions { display: flex; gap: 0.5rem; flex-shrink: 0; }
+    .act-btn { padding: 0.5rem 0.9rem; border-radius: 6px; border: 1.5px solid var(--border); background: white; cursor: pointer; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; }
+    .act-btn:hover { background: #f8fafc; }
+    .act-btn.btn-del { color: #dc2626; border-color: #fecaca; }
+    .act-btn.btn-del:hover { background: #fee2e2; }
+
+    /* Modal (Editör) */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(13,27,42,0.7);
+      display: none; align-items: center; justify-content: center; z-index: 9999; padding: 1rem; overflow-y: auto;
+    }
+    .modal-box {
+      background: white; border-radius: 16px; width: 100%; max-width: 850px; max-height: 90vh; overflow-y: auto;
+      padding: 2rem; position: relative; box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+    .modal-head h2 { font-size: 1.3rem; color: var(--navy); font-weight: 800; display: flex; align-items: center; gap: 0.6rem; }
+    .modal-close { background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--muted); }
+
+    /* Blok Türü Seçim Kartları */
+    .type-selector { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.8rem; margin-bottom: 1.5rem; }
+    .type-card {
+      border: 2px solid var(--border); border-radius: 10px; padding: 1rem 0.5rem; text-align: center; cursor: pointer; transition: all 0.2s;
+    }
+    .type-card:hover { border-color: var(--navy); }
+    .type-card.active { border-color: var(--gold); background: #fdfbf7; box-shadow: 0 0 0 2px var(--gold); }
+    .type-card i { font-size: 1.5rem; margin-bottom: 0.4rem; display: block; }
+    .type-card span { font-size: 0.78rem; font-weight: 700; display: block; }
+
+    .form-group { margin-bottom: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
+    .form-group label { font-size: 0.85rem; font-weight: 700; color: #334155; }
+    .form-control { padding: 0.75rem 0.9rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
+    .form-control:focus { outline: none; border-color: var(--navy); }
+    .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+
+    #editor-container { height: 240px; background: white; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+    .ql-toolbar.ql-snow { border-top-left-radius: 8px; border-top-right-radius: 8px; border-color: var(--border); background: #f8fafc; }
     .ql-container.ql-snow { border-color: var(--border); }
-    .upload-zone { border: 2px dashed #cbd5e1; border-radius: 8px; padding: 1.5rem; text-align: center; background: #f8fafc; cursor: pointer; }
+
+    /* Fotoğraf Yükleyici */
+    .upload-zone { border: 2px dashed #cbd5e1; border-radius: 10px; padding: 1.4rem; text-align: center; background: #f8fafc; cursor: pointer; }
     .upload-zone:hover { border-color: var(--gold); background: #fdfbf7; }
-    .upload-zone i { font-size: 2rem; color: var(--gold); margin-bottom: 0.5rem; }
     .preview-grid { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1rem; }
-    .preview-thumb { position: relative; width: 90px; height: 90px; border-radius: 6px; overflow: hidden; border: 1px solid #cbd5e1; }
+    .preview-thumb { position: relative; width: 85px; height: 85px; border-radius: 8px; overflow: hidden; border: 1px solid #cbd5e1; }
     .preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
     .preview-thumb .remove-img { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.7); color: white; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.7rem; }
-    .btn-actions { display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1.5rem; }
-    .btn { padding: 0.85rem 1.8rem; border-radius: 6px; font-size: 0.95rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; border: none; transition: all 0.2s; }
-    .btn-primary { background: var(--navy); color: white; }
-    .btn-gold { background: var(--gold); color: var(--navy); }
-    .btn-gold:hover { background: var(--gold-dark); color: white; }
-    .btn-outline { background: transparent; border: 1.5px solid #cbd5e1; color: #475569; }
-    .table-responsive { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; }
-    th { background: #f8fafc; padding: 0.85rem 1rem; font-weight: 700; color: #475569; border-bottom: 2px solid var(--border); }
-    td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    tr:hover td { background: #fdfbf7; }
-    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; }
-    .badge-published { background: #dcfce7; color: #166534; }
-    .badge-draft { background: #fef3c7; color: #92400e; }
-    .action-btn { background: none; border: none; cursor: pointer; padding: 0.35rem 0.6rem; border-radius: 4px; font-size: 0.9rem; }
-    .btn-edit { color: var(--navy); }
-    .btn-delete { color: #dc2626; }
+
+    .modal-foot { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.8rem; border-top: 1px solid var(--border); padding-top: 1.2rem; }
+    .btn-save-draft { background: #f1f5f9; color: var(--navy); border: 1px solid var(--border); padding: 0.75rem 1.4rem; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .btn-publish { background: var(--navy); color: white; border: none; padding: 0.75rem 1.8rem; border-radius: 8px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; }
+    .btn-publish:hover { background: var(--navy-light); }
+
     .toast { position: fixed; bottom: 20px; right: 20px; background: var(--navy); color: white; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border-left: 5px solid var(--gold); display: none; z-index: 999999; }
   </style>
 </head>
 <body>
 
-  <!-- GÜVENLİK GİRİŞ EKRANI -->
+  <!-- LOGIN OVERLAY -->
   <div class="login-overlay" id="loginOverlay">
     <div class="login-card">
-      <div class="login-logo"><i class="fas fa-shield-alt"></i></div>
-      <h2 class="login-title">Yönetici Girişi</h2>
-      <p class="login-subtitle">1982 Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği</p>
+      <div class="login-logo"><i class="fas fa-cubes"></i></div>
+      <h2 style="font-size: 1.3rem; font-weight: 800; color: var(--navy);">Sayfa & Bölüm Yöneticisi</h2>
+      <p style="font-size: 0.82rem; color: var(--muted); margin: 0.4rem 0 1.5rem 0;">1982 Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği</p>
       
-      <div class="login-auth-box">
-        <i class="fas fa-user-check" style="color: #16a34a;"></i>
-        <span>Yetkili Hesap: <strong>itsaygin@gmail.com</strong></span>
+      <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem; margin-bottom: 1.2rem; font-size: 0.85rem; color: #334155;">
+        <i class="fas fa-shield-halved" style="color: #16a34a; margin-right: 4px;"></i>
+        Yetkili: <strong>itsaygin@gmail.com</strong>
       </div>
 
-      <input type="password" id="inputPassword" class="login-input" placeholder="Yönetici Giriş Şifrenizi Giriniz..." onkeydown="if(event.key==='Enter') verifyAdminLogin()">
+      <input type="password" id="inputPassword" class="login-input" placeholder="Yönetici Şifrenizi Giriniz..." onkeydown="if(event.key==='Enter') verifyAdminLogin()">
       <button type="button" class="btn-login" id="btnLogin" onclick="verifyAdminLogin()">
-        <i class="fas fa-key"></i> Güvenli Giriş Yap
+        <i class="fas fa-lock-open"></i> Paneli Aç
       </button>
 
       <div class="login-error" id="loginError">Hatalı şifre! Lütfen tekrar deneyiniz.</div>
     </div>
   </div>
 
-  <!-- YÖNETİM PANELİ -->
-  <header class="header">
-    <div class="header-brand">
-      <div class="header-logo">1982</div>
-      <div class="header-title">
-        <h1>İçerik Yönetim Paneli (CMS)</h1>
-        <p>1982 Mezunu Havacılar Derneği</p>
-      </div>
+  <!-- TOP BAR -->
+  <header class="top-bar">
+    <div class="top-brand">
+      <i class="fas fa-layer-group" style="color: var(--gold);"></i>
+      <span>1982 Havacılar · Sayfa & Bölüm Yöneticisi</span>
     </div>
-    <div class="header-user">
-      <i class="fas fa-user-shield"></i>
-      <span>itsaygin@gmail.com</span>
-      <button class="btn-logout" onclick="logoutAdmin()">Çıkış Yap</button>
+    <div class="top-actions">
+      <button class="btn-add-section" onclick="openNewBlockModal()">
+        <i class="fas fa-plus"></i> Yeni Bölüm Ekle
+      </button>
+      <button class="btn-logout" onclick="logoutAdmin()">Çıkış</button>
     </div>
   </header>
 
+  <!-- MAIN CANVAS -->
   <div class="container" id="adminContainer">
-    <div class="card" id="formCard">
-      <h2 class="card-title" id="formCardTitle">
-        <i class="fas fa-feather-alt"></i> Yeni İçerik Oluştur
-      </h2>
-      <input type="hidden" id="editContentId" value="">
-      <div class="form-grid">
+    
+    <div class="page-lead">
+      <div class="page-lead-text">
+        <h2>Web Sitesi Sayfa Düzeni</h2>
+        <p>Aşağıdaki bölümleri yukarı/aşağı taşıyarak sitenizdeki sırasını değiştirebilir, düzenleyebilir veya yeni bölümler ekleyebilirsiniz.</p>
+      </div>
+      <div>
+        <a href="https://1982havacilar.org.tr/" target="_blank" style="font-size: 0.85rem; color: var(--navy); font-weight: 700; text-decoration: underline;">
+          <i class="fas fa-external-link-alt"></i> Canlı Siteyi Görüntüle
+        </a>
+      </div>
+    </div>
+
+    <!-- BLOK LİSTESİ -->
+    <div class="block-list" id="blockList">
+      <div style="text-align:center; padding: 3rem; color: var(--muted);">Bölümler yükleniyor...</div>
+    </div>
+
+  </div>
+
+  <!-- MODAL: BÖLÜM EKLE / DÜZENLE -->
+  <div class="modal-overlay" id="blockModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="modalTitle"><i class="fas fa-plus-circle" style="color: var(--gold);"></i> Yeni Bölüm Ekle</h2>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+
+      <input type="hidden" id="blockId" value="">
+      <input type="hidden" id="selectedBlockType" value="text">
+
+      <!-- BLOK TÜRÜ SEÇİCİ -->
+      <div class="type-selector" id="typeSelector">
+        <div class="type-card active" onclick="selectType('text')" id="type-text">
+          <i class="fas fa-align-left" style="color: #0284c7;"></i>
+          <span>Zengin Metin</span>
+        </div>
+        <div class="type-card" onclick="selectType('gallery')" id="type-gallery">
+          <i class="fas fa-images" style="color: #d97706;"></i>
+          <span>Foto Galeri</span>
+        </div>
+        <div class="type-card" onclick="selectType('news')" id="type-news">
+          <i class="fas fa-bullhorn" style="color: #dc2626;"></i>
+          <span>Duyuru & Haber</span>
+        </div>
+        <div class="type-card" onclick="selectType('video')" id="type-video">
+          <i class="fab fa-youtube" style="color: #9333ea;"></i>
+          <span>Video Bloğu</span>
+        </div>
+        <div class="type-card" onclick="selectType('activity')" id="type-activity">
+          <i class="fas fa-award" style="color: #16a34a;"></i>
+          <span>Faaliyet Kartı</span>
+        </div>
+      </div>
+
+      <!-- FORM ALANLARI -->
+      <div class="form-row">
         <div class="form-group">
-          <label>İçerik Türü *</label>
-          <select id="contentType" class="form-control">
-            <option value="Faaliyet">Faaliyet</option>
-            <option value="Duyuru">Duyuru</option>
-            <option value="Haber">Haber</option>
-            <option value="Etkinlik">Etkinlik & Buluşma</option>
-            <option value="Anma & Tören">Anma & Tören</option>
+          <label>Bölüm Başlığı *</label>
+          <input type="text" id="blockTitle" class="form-control" placeholder="Bölüm başlığı...">
+        </div>
+        <div class="form-group" id="groupSubtitle">
+          <label id="lblSubtitle">Alt Başlık / Kategori</label>
+          <input type="text" id="blockSubtitle" class="form-control" placeholder="Örn: Eğitime Destek, Özel Duyuru...">
+        </div>
+      </div>
+
+      <div class="form-row" id="groupDateArea">
+        <div class="form-group">
+          <label>Tarih</label>
+          <input type="date" id="blockDate" class="form-control">
+        </div>
+        <div class="form-group">
+          <label>Görüntüleneceği Alan</label>
+          <select id="blockTargetArea" class="form-control">
+            <option value="activities">Faaliyetlerimiz Bölümü</option>
+            <option value="announcements">Duyurular & Haberler Bölümü</option>
+            <option value="custom">Özel İçerik Bölümü</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>Tarih *</label>
-          <input type="date" id="contentDate" class="form-control">
-        </div>
-        <div class="form-group">
-          <label>Sıra No (Sitedeki sırası)</label>
-          <input type="number" id="contentOrder" class="form-control" placeholder="Örn: 1, 2...">
-        </div>
       </div>
-      <div class="form-group" style="margin-bottom: 1.2rem;">
-        <label>Başlık *</label>
-        <input type="text" id="contentTitle" class="form-control" placeholder="Etkinlik, duyuru veya faaliyet başlığı...">
-      </div>
-      <div class="form-group" style="margin-bottom: 1.5rem;">
-        <label>İçerik Açıklaması (Zengin Metin, Başlıklar, Paragraflar) *</label>
+
+      <!-- ZENGİN METİN EDİTÖRÜ -->
+      <div class="form-group" id="groupContent">
+        <label>Bölüm İçeriği (İstediğiniz gibi başlıklar, listeler, kalın yazılar ekleyebilirsiniz)</label>
         <div id="editor-container"></div>
       </div>
-      <div class="form-group" style="margin-bottom: 1.2rem;">
-        <label>Fotoğraflar (Birden fazla seçilebilir - Google Drive'a kaydedilir)</label>
+
+      <!-- FOTOĞRAF YÜKLEME -->
+      <div class="form-group" id="groupPhotos">
+        <label>Fotoğraflar (Google Drive'a doğrudan yüklenir)</label>
         <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
-          <i class="fas fa-cloud-upload-alt"></i>
+          <i class="fas fa-cloud-arrow-up" style="font-size: 1.8rem; color: var(--gold); margin-bottom: 0.4rem;"></i>
           <p><strong>Fotoğraf seçmek için tıklayın</strong> veya buraya sürükleyin</p>
-          <span style="font-size: 0.8rem; color: #64748b;">(JPG, PNG dosyaları)</span>
           <input type="file" id="fileInput" multiple accept="image/*" style="display:none;" onchange="handleFileSelect(event)">
         </div>
         <div class="preview-grid" id="previewGrid"></div>
       </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Fotoğraf Altı Notu / Açıklaması</label>
-          <input type="text" id="contentCaption" class="form-control" placeholder="Görsellerin altında çıkacak açıklama...">
-        </div>
-        <div class="form-group">
-          <label>YouTube Video Bağlantısı (İsteğe bağlı)</label>
-          <input type="text" id="contentVideo" class="form-control" placeholder="https://www.youtube.com/watch?v=...">
-        </div>
-      </div>
-      <div class="btn-actions">
-        <button type="button" class="btn btn-outline" id="btnCancelEdit" style="display:none;" onclick="cancelEdit()">
-          <i class="fas fa-times"></i> Vazgeç
-        </button>
-        <button type="button" class="btn btn-primary" onclick="submitContent('Taslak')">
-          <i class="fas fa-save"></i> Taslak Olarak Kaydet
-        </button>
-        <button type="button" class="btn btn-gold" onclick="submitContent('Yayınlandı')">
-          <i class="fas fa-check-circle"></i> Sitede Yayınla
-        </button>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2 class="card-title">
-        <i class="fas fa-list-check"></i> Kayıtlı İçerikler & Durumları
-      </h2>
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Tür</th>
-              <th>Başlık</th>
-              <th>Tarih</th>
-              <th>Durum</th>
-              <th>Sıra</th>
-              <th style="text-align: right;">İşlemler</th>
-            </tr>
-          </thead>
-          <tbody id="contentTableBody">
-            <tr><td colspan="6" style="text-align:center; padding: 2rem;">İçerikler yükleniyor...</td></tr>
-          </tbody>
-        </table>
+      <!-- VİDEO VE AÇIKLAMA -->
+      <div class="form-row">
+        <div class="form-group" id="groupVideo">
+          <label>YouTube Video Bağlantısı</label>
+          <input type="text" id="blockVideo" class="form-control" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+        <div class="form-group" id="groupCaption">
+          <label>Fotoğraf / Video Altı Açıklaması</label>
+          <input type="text" id="blockCaption" class="form-control" placeholder="Görsellerin altında çıkacak not...">
+        </div>
       </div>
+
+      <!-- MODAL BUTONLARI -->
+      <div class="modal-foot">
+        <button type="button" class="btn-save-draft" onclick="submitBlock('Taslak')">
+          <i class="fas fa-floppy-disk"></i> Taslak Olarak Kaydet
+        </button>
+        <button type="button" class="btn-publish" onclick="submitBlock('Yayınlandı')">
+          <i class="fas fa-circle-check"></i> Sitede Yayınla
+        </button>
+      </div>
+
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
+  <!-- QUILL JS -->
   <script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
   <script>
     var currentAdminKey = sessionStorage.getItem('havacilar_admin_key') || '';
+    var allBlocks = [];
+    var existingPhotos = [];
+    var newPhotosBase64 = [];
 
+    var quill = new Quill('#editor-container', {
+      modules: {
+        toolbar: [
+          [{ 'header': [1, 2, 3, false] }],
+          ['bold', 'italic', 'underline'],
+          [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+          ['blockquote'],
+          [{ 'color': [] }, { 'background': [] }],
+          ['link', 'clean']
+        ]
+      },
+      placeholder: 'Bu bölüme ait açıklamaları, duyuru veya metinleri buraya yazabilirsiniz...',
+      theme: 'snow'
+    });
+
+    // Oturum Kontrolü
     function checkSession() {
       if (currentAdminKey) {
         document.getElementById('loginOverlay').style.display = 'none';
         document.getElementById('adminContainer').style.display = 'block';
-        loadAdminContents();
+        loadBlocks();
       } else {
         document.getElementById('loginOverlay').style.display = 'flex';
         document.getElementById('adminContainer').style.display = 'none';
@@ -648,15 +743,14 @@ function renderAdminPanelHtml() {
       google.script.run
         .withSuccessHandler(function(resStr) {
           btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-key"></i> Güvenli Giriş Yap';
-          
+          btn.innerHTML = '<i class="fas fa-lock-open"></i> Paneli Aç';
           var res = JSON.parse(resStr);
           if (res.status === 'success') {
             currentAdminKey = pass;
             sessionStorage.setItem('havacilar_admin_key', pass);
             document.getElementById('loginOverlay').style.display = 'none';
             document.getElementById('adminContainer').style.display = 'block';
-            loadAdminContents();
+            loadBlocks();
           } else {
             errEl.textContent = res.message || 'Hatalı şifre!';
             errEl.style.display = 'block';
@@ -664,7 +758,7 @@ function renderAdminPanelHtml() {
         })
         .withFailureHandler(function(err) {
           btn.disabled = false;
-          btn.innerHTML = '<i class="fas fa-key"></i> Güvenli Giriş Yap';
+          btn.innerHTML = '<i class="fas fa-lock-open"></i> Paneli Aç';
           errEl.textContent = 'Bağlantı hatası: ' + err.toString();
           errEl.style.display = 'block';
         })
@@ -677,26 +771,201 @@ function renderAdminPanelHtml() {
       checkSession();
     }
 
-    var quill = new Quill('#editor-container', {
-      modules: {
-        toolbar: [
-          [{ 'header': [1, 2, 3, false] }],
-          ['bold', 'italic', 'underline', 'strike'],
-          [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-          ['blockquote'],
-          [{ 'color': [] }, { 'background': [] }],
-          ['link', 'clean']
-        ]
-      },
-      placeholder: 'Detaylı duyuru veya faaliyet metninizi buraya yazabilirsiniz...',
-      theme: 'snow'
-    });
+    // Blok Türü Değişimi
+    function selectType(type) {
+      document.getElementById('selectedBlockType').value = type;
+      document.querySelectorAll('.type-card').forEach(function(c) { c.classList.remove('active'); });
+      var activeCard = document.getElementById('type-' + type);
+      if (activeCard) activeCard.classList.add('active');
 
-    document.getElementById('contentDate').valueAsDate = new Date();
-    var existingPhotos = [];
-    var newPhotosBase64 = [];
-    var allItems = [];
+      // Alanların görünürlüğünü dinamik ayarla
+      var pPhotos = document.getElementById('groupPhotos');
+      var pVideo = document.getElementById('groupVideo');
+      var pCaption = document.getElementById('groupCaption');
+      var pContent = document.getElementById('groupContent');
+      var lblSub = document.getElementById('lblSubtitle');
 
+      if (type === 'text') {
+        lblSub.textContent = 'Alt Başlık';
+        pPhotos.style.display = 'none';
+        pVideo.style.display = 'none';
+        pCaption.style.display = 'none';
+        pContent.style.display = 'block';
+      } else if (type === 'gallery') {
+        lblSub.textContent = 'Galeri Açıklaması';
+        pPhotos.style.display = 'block';
+        pVideo.style.display = 'none';
+        pCaption.style.display = 'block';
+        pContent.style.display = 'none';
+      } else if (type === 'video') {
+        lblSub.textContent = 'Video Kategorisi';
+        pPhotos.style.display = 'none';
+        pVideo.style.display = 'block';
+        pCaption.style.display = 'block';
+        pContent.style.display = 'block';
+      } else if (type === 'news') {
+        lblSub.textContent = 'Duyuru Rozeti (Örn: Önemli Duyuru, Genel Kurul)';
+        pPhotos.style.display = 'block';
+        pVideo.style.display = 'none';
+        pCaption.style.display = 'none';
+        pContent.style.display = 'block';
+      } else { // activity
+        lblSub.textContent = 'Faaliyet Kategorisi';
+        pPhotos.style.display = 'block';
+        pVideo.style.display = 'block';
+        pCaption.style.display = 'block';
+        pContent.style.display = 'block';
+      }
+    }
+
+    // Blokları Yükle
+    function loadBlocks() {
+      if (!currentAdminKey) return;
+      google.script.run
+        .withSuccessHandler(function(resStr) {
+          var res = JSON.parse(resStr);
+          if (res.status === 'success') {
+            allBlocks = res.data || [];
+            renderBlockList(allBlocks);
+          } else {
+            showToast(res.message, 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Yüklenemedi: ' + err.toString(), 'error');
+        })
+        .getAdminBlocks(currentAdminKey);
+    }
+
+    function renderBlockList(items) {
+      var list = document.getElementById('blockList');
+      if (!items.length) {
+        list.innerHTML = '<div style="background:white; border-radius:12px; padding:3rem; text-align:center; border:2px dashed #cbd5e1;">' +
+          '<i class="fas fa-layer-group" style="font-size:2.5rem; color:#cbd5e1; margin-bottom:1rem;"></i>' +
+          '<h3 style="color:var(--navy); font-size:1.1rem; margin-bottom:0.4rem;">Henüz bir bölüm eklenmemiş</h3>' +
+          '<p style="color:var(--muted); font-size:0.85rem; margin-bottom:1.5rem;">Sağ üstteki "Yeni Bölüm Ekle" butonuna basarak ilk metin, galeri veya duyuru bloğunuzu oluşturun.</p>' +
+          '<button class="btn-add-section" onclick="openNewBlockModal()"><i class="fas fa-plus"></i> İlk Bölümü Ekle</button>' +
+        '</div>';
+        return;
+      }
+
+      list.innerHTML = items.map(function(item, index) {
+        var isPub = (item.status === 'Yayınlandı');
+        var statusBadge = isPub 
+          ? '<span class="tag-status status-published"><i class="fas fa-check"></i> Yayında</span>' 
+          : '<span class="tag-status status-draft"><i class="fas fa-clock"></i> Taslak</span>';
+
+        var typeNames = {
+          'text': 'Zengin Metin',
+          'gallery': 'Foto Galeri',
+          'news': 'Duyuru & Haber',
+          'video': 'Video',
+          'activity': 'Faaliyet Kartı'
+        };
+
+        var typeIcons = {
+          'text': '<div class="block-type-icon icon-text"><i class="fas fa-align-left"></i></div>',
+          'gallery': '<div class="block-type-icon icon-gallery"><i class="fas fa-images"></i></div>',
+          'news': '<div class="block-type-icon icon-news"><i class="fas fa-bullhorn"></i></div>',
+          'video': '<div class="block-type-icon icon-video"><i class="fab fa-youtube"></i></div>',
+          'activity': '<div class="block-type-icon icon-activity"><i class="fas fa-award"></i></div>'
+        };
+
+        return '<div class="block-card" id="card-' + item.id + '">' +
+          '<div class="block-left">' +
+            '<div class="block-order-handle">' +
+              '<button class="order-btn" title="Yukarı Taşı" onclick="moveBlock(' + index + ', -1)" ' + (index === 0 ? 'disabled style="opacity:0.3;"' : '') + '><i class="fas fa-chevron-up"></i></button>' +
+              '<span style="font-size:0.75rem; font-weight:800; color:var(--muted);">' + (index + 1) + '</span>' +
+              '<button class="order-btn" title="Aşağı Taşı" onclick="moveBlock(' + index + ', 1)" ' + (index === items.length - 1 ? 'disabled style="opacity:0.3;"' : '') + '><i class="fas fa-chevron-down"></i></button>' +
+            '</div>' +
+            (typeIcons[item.blockType] || typeIcons['text']) +
+            '<div class="block-details">' +
+              '<h3>' + escapeHtml(item.title) + '</h3>' +
+              '<p>' + (item.subtitle ? escapeHtml(item.subtitle) + ' · ' : '') + (item.content ? stripHtml(item.content) : (item.photos ? item.photos.length + ' Fotoğraf' : '')) + '</p>' +
+              '<div class="block-tags">' +
+                '<span class="tag-type">' + (typeNames[item.blockType] || 'Bölüm') + '</span>' +
+                statusBadge +
+                (item.date ? '<span style="font-size:0.75rem; color:var(--muted);"><i class="far fa-calendar"></i> ' + item.date + '</span>' : '') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="block-actions">' +
+            '<button class="act-btn" onclick="editBlock(' + index + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
+            '<button class="act-btn btn-del" onclick="deleteBlock(\'' + item.id + '\')"><i class="fas fa-trash"></i></button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    // Sıralama Değiştirme
+    function moveBlock(fromIdx, dir) {
+      var toIdx = fromIdx + dir;
+      if (toIdx < 0 || toIdx >= allBlocks.length) return;
+
+      var temp = allBlocks[fromIdx];
+      allBlocks[fromIdx] = allBlocks[toIdx];
+      allBlocks[toIdx] = temp;
+
+      // Yeni sıra numaraları ata
+      var orders = allBlocks.map(function(b, i) {
+        b.order = (i + 1) * 10;
+        return { id: b.id, order: b.order };
+      });
+
+      renderBlockList(allBlocks);
+      showToast('Sıralama güncelleniyor...', 'info');
+
+      google.script.run
+        .withSuccessHandler(function() {
+          showToast('Sıralama kaydedildi! ✓', 'success');
+        })
+        .reorderAdminBlocks(orders, currentAdminKey);
+    }
+
+    // Modal İşlemleri
+    function openNewBlockModal() {
+      document.getElementById('blockId').value = '';
+      document.getElementById('modalTitle').innerHTML = '<i class="fas fa-plus-circle" style="color: var(--gold);"></i> Yeni Bölüm Ekle';
+      document.getElementById('blockTitle').value = '';
+      document.getElementById('blockSubtitle').value = '';
+      document.getElementById('blockDate').valueAsDate = new Date();
+      document.getElementById('blockVideo').value = '';
+      document.getElementById('blockCaption').value = '';
+      quill.root.innerHTML = '';
+      existingPhotos = [];
+      newPhotosBase64 = [];
+      renderPhotoPreviews();
+
+      selectType('text');
+      document.getElementById('blockModal').style.display = 'flex';
+    }
+
+    function editBlock(idx) {
+      var item = allBlocks[idx];
+      if (!item) return;
+
+      document.getElementById('blockId').value = item.id;
+      document.getElementById('modalTitle').innerHTML = '<i class="fas fa-edit" style="color: var(--gold);"></i> Bölümü Düzenle';
+      document.getElementById('blockTitle').value = item.title;
+      document.getElementById('blockSubtitle').value = item.subtitle || '';
+      document.getElementById('blockDate').value = item.rawDate || '';
+      document.getElementById('blockTargetArea').value = item.targetArea || 'activities';
+      document.getElementById('blockVideo').value = item.video || '';
+      document.getElementById('blockCaption').value = item.caption || '';
+      quill.root.innerHTML = item.content || '';
+      existingPhotos = item.photos || [];
+      newPhotosBase64 = [];
+      renderPhotoPreviews();
+
+      selectType(item.blockType || 'text');
+      document.getElementById('blockModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('blockModal').style.display = 'none';
+    }
+
+    // Fotoğraf Seçimi
     function handleFileSelect(e) {
       var files = e.target.files;
       for (var i = 0; i < files.length; i++) {
@@ -738,96 +1007,19 @@ function renderAdminPanelHtml() {
       renderPhotoPreviews();
     }
 
-    function loadAdminContents() {
-      if (!currentAdminKey) return;
-      
-      google.script.run
-        .withSuccessHandler(function(response) {
-          var res = JSON.parse(response);
-          if (res.status === 'success') {
-            allItems = res.data || [];
-            renderContentTable(allItems);
-          } else {
-            showToast(res.message, 'error');
-          }
-        })
-        .withFailureHandler(function(err) {
-          showToast('İçerikler yüklenemedi: ' + err.toString(), 'error');
-        })
-        .getAdminContents(currentAdminKey);
-    }
-
-    function renderContentTable(items) {
-      var tbody = document.getElementById('contentTableBody');
-      if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 2rem;">Henüz içerik eklenmemiş.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = items.map(function(item) {
-        var isPub = (item.status === 'Yayınlandı');
-        var badge = isPub 
-          ? '<span class="badge badge-published"><i class="fas fa-check"></i> Yayınlandı</span>' 
-          : '<span class="badge badge-draft"><i class="fas fa-clock"></i> Taslak</span>';
-
-        return '<tr>' +
-          '<td><strong>' + escapeHtml(item.category) + '</strong></td>' +
-          '<td>' + escapeHtml(item.title) + '</td>' +
-          '<td>' + escapeHtml(item.date) + '</td>' +
-          '<td>' + badge + '</td>' +
-          '<td>' + (item.order || '-') + '</td>' +
-          '<td style="text-align: right;">' +
-            '<button class="action-btn btn-edit" title="Düzenle" onclick="editContent(' + item.id + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
-            '<button class="action-btn btn-delete" title="Sil" onclick="deleteItem(' + item.id + ')"><i class="fas fa-trash"></i></button>' +
-          '</td>' +
-        '</tr>';
-      }).join('');
-    }
-
-    function editContent(id) {
-      var item = allItems.find(function(x) { return String(x.id) === String(id); });
-      if (!item) return;
-      document.getElementById('editContentId').value = item.id;
-      document.getElementById('contentType').value = item.category;
-      document.getElementById('contentTitle').value = item.title;
-      document.getElementById('contentDate').value = item.rawDate || '';
-      document.getElementById('contentOrder').value = item.order || '';
-      document.getElementById('contentCaption').value = item.caption || '';
-      document.getElementById('contentVideo').value = item.video || '';
-      quill.root.innerHTML = item.description || '';
-      existingPhotos = item.photos || [];
-      newPhotosBase64 = [];
-      renderPhotoPreviews();
-      document.getElementById('formCardTitle').innerHTML = '<i class="fas fa-edit"></i> İçeriği Düzenle: ' + escapeHtml(item.title);
-      document.getElementById('btnCancelEdit').style.display = 'inline-flex';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function cancelEdit() {
-      document.getElementById('editContentId').value = '';
-      document.getElementById('contentTitle').value = '';
-      document.getElementById('contentCaption').value = '';
-      document.getElementById('contentVideo').value = '';
-      document.getElementById('contentOrder').value = '';
-      quill.root.innerHTML = '';
-      existingPhotos = [];
-      newPhotosBase64 = [];
-      renderPhotoPreviews();
-      document.getElementById('formCardTitle').innerHTML = '<i class="fas fa-feather-alt"></i> Yeni İçerik Oluştur';
-      document.getElementById('btnCancelEdit').style.display = 'none';
-    }
-
-    function submitContent(targetStatus) {
-      var title = document.getElementById('contentTitle').value.trim();
+    // Kaydet / Yayınla
+    function submitBlock(targetStatus) {
+      var title = document.getElementById('blockTitle').value.trim();
       if (!title) {
         showToast('Lütfen bir başlık giriniz.', 'error');
         return;
       }
-      showToast('İçerik kaydediliyor...', 'info');
+      showToast('Bölüm kaydediliyor...', 'info');
 
       if (newPhotosBase64.length > 0) {
         google.script.run
-          .withSuccessHandler(function(uploadResStr) {
-            var uploadRes = JSON.parse(uploadResStr);
+          .withSuccessHandler(function(resStr) {
+            var uploadRes = JSON.parse(resStr);
             var finalPhotos = existingPhotos.concat(uploadRes.urls || []);
             saveRecord(finalPhotos, targetStatus);
           })
@@ -843,15 +1035,16 @@ function renderAdminPanelHtml() {
     function saveRecord(photos, targetStatus) {
       var payload = {
         adminKey: currentAdminKey,
-        id: document.getElementById('editContentId').value,
-        title: document.getElementById('contentTitle').value.trim(),
-        category: document.getElementById('contentType').value,
-        date: document.getElementById('contentDate').value,
-        order: document.getElementById('contentOrder').value,
-        description: quill.root.innerHTML,
+        id: document.getElementById('blockId').value,
+        blockType: document.getElementById('selectedBlockType').value,
+        targetArea: document.getElementById('blockTargetArea').value,
+        title: document.getElementById('blockTitle').value.trim(),
+        subtitle: document.getElementById('blockSubtitle').value.trim(),
+        date: document.getElementById('blockDate').value,
+        content: quill.root.innerHTML,
         photos: photos,
-        caption: document.getElementById('contentCaption').value.trim(),
-        video: document.getElementById('contentVideo').value.trim(),
+        video: document.getElementById('blockVideo').value.trim(),
+        caption: document.getElementById('blockCaption').value.trim(),
         status: targetStatus
       };
 
@@ -859,9 +1052,9 @@ function renderAdminPanelHtml() {
         .withSuccessHandler(function(resStr) {
           var res = JSON.parse(resStr);
           if (res.status === 'success') {
-            showToast(targetStatus === 'Yayınlandı' ? 'İçerik sitede yayınlandı! ✓' : 'Taslak olarak kaydedildi. ✓', 'success');
-            cancelEdit();
-            loadAdminContents();
+            showToast(targetStatus === 'Yayınlandı' ? 'Bölüm sitede yayınlandı! ✓' : 'Taslak olarak kaydedildi. ✓', 'success');
+            closeModal();
+            loadBlocks();
           } else {
             showToast('Hata: ' + res.message, 'error');
           }
@@ -869,18 +1062,18 @@ function renderAdminPanelHtml() {
         .withFailureHandler(function(err) {
           showToast('Kaydetme hatası: ' + err.toString(), 'error');
         })
-        .saveAdminContent(payload);
+        .saveAdminBlock(payload);
     }
 
-    function deleteItem(id) {
-      if (!confirm('Bu içeriği silmek istediğinize emin misiniz?')) return;
-      showToast('Siliniyor...', 'info');
+    function deleteBlock(id) {
+      if (!confirm('Bu bölümü silmek istediğinize emin misiniz?')) return;
+      showToast('Bölüm siliniyor...', 'info');
       google.script.run
         .withSuccessHandler(function(resStr) {
           var res = JSON.parse(resStr);
           if (res.status === 'success') {
-            showToast('İçerik silindi.', 'success');
-            loadAdminContents();
+            showToast('Bölüm silindi.', 'success');
+            loadBlocks();
           } else {
             showToast('Hata: ' + res.message, 'error');
           }
@@ -888,7 +1081,7 @@ function renderAdminPanelHtml() {
         .withFailureHandler(function(err) {
           showToast('Silme hatası: ' + err.toString(), 'error');
         })
-        .deleteAdminContent(id, currentAdminKey);
+        .deleteAdminBlock(id, currentAdminKey);
     }
 
     function showToast(msg, type) {
@@ -902,6 +1095,12 @@ function renderAdminPanelHtml() {
     function escapeHtml(str) {
       if (!str) return '';
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function stripHtml(html) {
+      var tmp = document.createElement("DIV");
+      tmp.innerHTML = html;
+      return tmp.textContent || tmp.innerText || "";
     }
 
     window.onload = function() {

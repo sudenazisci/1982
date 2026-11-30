@@ -8598,4 +8598,23 @@ body .page-hero {
   font-weight: 600;
 }
 
+/* Farklı Bölüm / Blok Türleri Stilleri */
+.block-type-text {
+  border-left: 4px solid var(--gold);
+}
+
+.block-type-news {
+  border-left: 4px solid #ef4444;
+  background: #fffdfd;
+}
+
+.block-type-gallery {
+  border-left: 4px solid var(--navy);
+}
+
+.block-type-video {
+  border-left: 4px solid #8b5cf6;
+}
+
+
 

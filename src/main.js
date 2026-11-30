@@ -628,49 +628,33 @@ async function initDynamicActivities() {
   }
 }
 
-function renderDynamicActivities(container, items) {
-  container.innerHTML = '';
-
-  items.forEach((item, index) => {
-    const blockEl = document.createElement('div');
-    blockEl.className = 'act-block dynamic-act-block';
-    blockEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
-
-    const safeTitle = escapeHTML(item.title);
-    const safeDesc = sanitizeRichHtml(item.description);
-    const safeCategory = escapeHTML(item.category || 'Genel Faaliyet');
-    const safeDate = escapeHTML(formatDisplayDate(item.date));
-    const safeCaption = escapeHTML(item.caption);
-    const orderNo = String(item.order && item.order < 9000 ? item.order : (index + 7)).padStart(2, '0');
-
-    let html = `
-      <div class="act-block-header">
-        <span class="act-no">${orderNo}</span>
-        <div class="act-block-title-wrap">
-          <div class="act-meta">
-            <span class="act-category-badge">${safeCategory}</span>
-            ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
-          </div>
-          <h3>${safeTitle}</h3>
-          <div class="act-block-desc rich-content">${safeDesc}</div>
-        </div>
+function renderPhotosHtml(photos, safeCaption, safeTitle) {
+  if (!Array.isArray(photos) || photos.length === 0) return '';
+  if (photos.length === 1) {
+    return `
+      <div class="act-gallery">
+        <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || safeTitle}">
+          <div class="act-img-box"><img src="${escapeHTML(photos[0])}" alt="${safeTitle}" loading="lazy" /></div>
+          ${safeCaption ? `<figcaption><strong>${safeTitle}</strong>${safeCaption}</figcaption>` : ''}
+        </figure>
       </div>
     `;
-
-    // Fotoğraflar (Google Drive CDN doğrudan görselleri)
-    const photos = Array.isArray(item.photos) ? item.photos : [];
-    if (photos.length === 1) {
-      html += `
-        <div class="act-gallery">
-          <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || safeTitle}">
-            <div class="act-img-box"><img src="${escapeHTML(photos[0])}" alt="${safeTitle}" loading="lazy" /></div>
+  } else if (photos.length === 2) {
+    return `
+      <div class="act-gallery act-gallery-2">
+        ${photos.map((p, pIdx) => `
+          <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || `${safeTitle} (${pIdx + 1})`}">
+            <div class="act-img-box"><img src="${escapeHTML(p)}" alt="${safeTitle} ${pIdx + 1}" loading="lazy" /></div>
             ${safeCaption ? `<figcaption><strong>${safeTitle}</strong>${safeCaption}</figcaption>` : ''}
           </figure>
-        </div>
-      `;
-    } else if (photos.length === 2) {
-      html += `
-        <div class="act-gallery act-gallery-2">
+        `).join('')}
+      </div>
+    `;
+  } else {
+    return `
+      <div class="act-slider-wrap">
+        <button class="act-slider-arrow prev" aria-label="Önceki Fotoğraflar"><i class="fas fa-chevron-left"></i></button>
+        <div class="act-gallery act-slider-track">
           ${photos.map((p, pIdx) => `
             <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || `${safeTitle} (${pIdx + 1})`}">
               <div class="act-img-box"><img src="${escapeHTML(p)}" alt="${safeTitle} ${pIdx + 1}" loading="lazy" /></div>
@@ -678,38 +662,117 @@ function renderDynamicActivities(container, items) {
             </figure>
           `).join('')}
         </div>
-      `;
-    } else if (photos.length > 2) {
-      html += `
-        <div class="act-slider-wrap">
-          <button class="act-slider-arrow prev" aria-label="Önceki Fotoğraflar"><i class="fas fa-chevron-left"></i></button>
-          <div class="act-gallery act-slider-track">
-            ${photos.map((p, pIdx) => `
-              <figure class="act-gallery-item lightbox-trigger" data-caption="${safeCaption || `${safeTitle} (${pIdx + 1})`}">
-                <div class="act-img-box"><img src="${escapeHTML(p)}" alt="${safeTitle} ${pIdx + 1}" loading="lazy" /></div>
-                ${safeCaption ? `<figcaption><strong>${safeTitle}</strong>${safeCaption}</figcaption>` : ''}
-              </figure>
-            `).join('')}
-          </div>
-          <button class="act-slider-arrow next" aria-label="Sonraki Fotoğraflar"><i class="fas fa-chevron-right"></i></button>
-        </div>
-      `;
-    }
+        <button class="act-slider-arrow next" aria-label="Sonraki Fotoğraflar"><i class="fas fa-chevron-right"></i></button>
+      </div>
+    `;
+  }
+}
 
-    // Video (YouTube Embed)
-    if (item.video && item.video.embedUrl) {
-      html += `
-        <div class="act-video-wrap">
-          <div class="act-video-responsive">
-            <iframe 
-              src="${escapeHTML(item.video.embedUrl)}" 
-              title="${safeTitle}" 
-              loading="lazy" 
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-              allowfullscreen>
-            </iframe>
+function renderVideoHtml(video, safeTitle) {
+  if (!video || !video.embedUrl) return '';
+  return `
+    <div class="act-video-wrap">
+      <div class="act-video-responsive">
+        <iframe 
+          src="${escapeHTML(video.embedUrl)}" 
+          title="${safeTitle}" 
+          loading="lazy" 
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+          allowfullscreen>
+        </iframe>
+      </div>
+    </div>
+  `;
+}
+
+function renderDynamicActivities(container, items) {
+  container.innerHTML = '';
+
+  items.forEach((item, index) => {
+    const blockEl = document.createElement('div');
+    const blockType = item.blockType || 'activity';
+    blockEl.className = `act-block dynamic-act-block block-type-${blockType}`;
+    blockEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
+
+    const safeTitle = escapeHTML(item.title);
+    const safeDesc = sanitizeRichHtml(item.content || item.description);
+    const safeSubtitle = escapeHTML(item.subtitle || item.category || 'Faaliyet');
+    const safeDate = escapeHTML(formatDisplayDate(item.date));
+    const safeCaption = escapeHTML(item.caption);
+    const orderNo = String(item.order && item.order < 9000 ? Math.floor(item.order / 10 || index + 7) : (index + 7)).padStart(2, '0');
+
+    let html = '';
+
+    // Blok Türüne Göre Render
+    if (blockType === 'text') {
+      // 1. Zengin Metin Bloğu
+      html = `
+        <div class="act-block-header">
+          <div class="act-block-title-wrap" style="width: 100%;">
+            ${safeSubtitle ? `<div class="act-meta"><span class="act-category-badge">${safeSubtitle}</span></div>` : ''}
+            <h3>${safeTitle}</h3>
+            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
           </div>
         </div>
+      `;
+    } else if (blockType === 'gallery') {
+      // 2. Fotoğraf Galerisi Bloğu
+      html = `
+        <div class="act-block-header">
+          <div class="act-block-title-wrap" style="width: 100%;">
+            ${safeSubtitle ? `<div class="act-meta"><span class="act-category-badge">${safeSubtitle}</span></div>` : ''}
+            <h3>${safeTitle}</h3>
+            ${safeCaption ? `<p class="act-block-desc" style="color:#64748b; font-style:italic;">${safeCaption}</p>` : ''}
+          </div>
+        </div>
+        ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
+      `;
+    } else if (blockType === 'news') {
+      // 3. Duyuru & Haber Bloğu
+      html = `
+        <div class="act-block-header">
+          <div class="act-block-title-wrap" style="width: 100%;">
+            <div class="act-meta">
+              <span class="act-category-badge" style="background:#fee2e2; color:#dc2626; border-color:#fca5a5;">
+                <i class="fas fa-bullhorn" style="margin-right:3px;"></i> ${safeSubtitle || 'Duyuru'}
+              </span>
+              ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
+            </div>
+            <h3>${safeTitle}</h3>
+            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
+          </div>
+        </div>
+        ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
+      `;
+    } else if (blockType === 'video') {
+      // 4. Video Bloğu
+      html = `
+        <div class="act-block-header">
+          <div class="act-block-title-wrap" style="width: 100%;">
+            ${safeSubtitle ? `<div class="act-meta"><span class="act-category-badge">${safeSubtitle}</span></div>` : ''}
+            <h3>${safeTitle}</h3>
+            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
+          </div>
+        </div>
+        ${renderVideoHtml(item.video, safeTitle)}
+        ${safeCaption ? `<p style="font-size:0.85rem; color:#64748b; margin-top:0.6rem;">${safeCaption}</p>` : ''}
+      `;
+    } else {
+      // 5. Kapsamlı Faaliyet Bloğu (Standart)
+      html = `
+        <div class="act-block-header">
+          <span class="act-no">${orderNo}</span>
+          <div class="act-block-title-wrap">
+            <div class="act-meta">
+              <span class="act-category-badge">${safeSubtitle}</span>
+              ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
+            </div>
+            <h3>${safeTitle}</h3>
+            <div class="act-block-desc rich-content">${safeDesc}</div>
+          </div>
+        </div>
+        ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
+        ${renderVideoHtml(item.video, safeTitle)}
       `;
     }
 
@@ -717,7 +780,7 @@ function renderDynamicActivities(container, items) {
     container.appendChild(blockEl);
   });
 
-  // Dinamik içeriklerin slider ve animasyonlarını başlat
+  // Dinamik eklenen galeri slider ve animasyonları başlat
   initActivitySliders(container);
 }
 
