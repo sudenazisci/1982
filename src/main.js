@@ -645,43 +645,79 @@ function sanitizeRichHtml(html) {
 
 async function initDynamicActivities() {
   const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+
+  // Cache kullanmadan güncel veriyi al
   const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData&_t=${Date.now()}`;
 
-  try {
-    const response = await fetch(apiUrl, {
-      method: 'GET',
-      redirect: 'follow'
-    });
+  const maxAttempts = 3;
 
-    if (!response.ok) return;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      console.log(`Dinamik içerikler yükleniyor... Deneme ${attempt}/${maxAttempts}`);
 
-    const result = await response.json();
+      const response = await fetch(apiUrl, {
+        method: 'GET',
+        redirect: 'follow',
+        cache: 'no-store'
+      });
 
-    if (result && result.status === 'success') {
-      // 1. Admin faaliyetlerini mevcut 6 kategori bölümüne ekle; silinenler temizlenir.
-      renderDynamicActivities(Array.isArray(result.activities) ? result.activities : []);
+      if (!response.ok) {
+        throw new Error(`HTTP Hatası: ${response.status}`);
+      }
 
-      // 2. Duyuruları Render Et (silindiyse Hero altı duyuru alanı temizlenir)
+      const result = await response.json();
+
+      if (!result || result.status !== 'success') {
+        throw new Error('API başarılı yanıt vermedi.');
+      }
+
+      console.log('Dinamik içerikler başarıyla alındı:', result);
+
+      // Faaliyetler
+      const actContainer = document.getElementById('dynamicActivitiesList');
+
+      if (
+        actContainer &&
+        Array.isArray(result.activities) &&
+        result.activities.length > 0
+      ) {
+        renderDynamicActivities(actContainer, result.activities);
+      }
+
+      // Duyurular - boş olsa bile fonksiyona gönder
       renderDynamicNews(Array.isArray(result.news) ? result.news : []);
 
-      // 3. Genel Ayarları ve İletişim Bilgilerini Güncelle
+      // Genel ayarlar
       if (result.settings) {
         applyDynamicSettings(result.settings);
       }
 
-      // 4. Yönetim Kurulu Güncellemesi
+      // Yönetim kurulu
       if (Array.isArray(result.management) && result.management.length > 0) {
         applyDynamicManagement(result.management);
       }
 
-      // 5. Resmi Belgeler Güncellemesi
+      // Belgeler
       if (Array.isArray(result.documents) && result.documents.length > 0) {
         applyDynamicDocuments(result.documents);
       }
+
+      // Başarılıysa tekrar denemeye gerek yok
+      return;
+
+    } catch (err) {
+      console.error(
+        `Dinamik içerik yükleme hatası (${attempt}/${maxAttempts}):`,
+        err
+      );
+
+      if (attempt < maxAttempts) {
+        await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+      }
     }
-  } catch (err) {
-    console.warn('Dinamik veriler yüklenirken bir problem oluştu:', err);
   }
+
+  console.error('Dinamik içerikler 3 denemede de yüklenemedi.');
 }
 
 function applyDynamicDocuments(docs) {
@@ -706,14 +742,17 @@ function renderDynamicNews(newsItems) {
   const homeNews = (newsItems || []).filter(n => n.showOnHome !== false);
 
   let newsWrap = document.getElementById('homepageAnnouncementSlot');
+
   if (!newsWrap) {
     const heroSec = document.getElementById('hero');
+
     if (heroSec) {
       newsWrap = document.createElement('div');
       newsWrap.id = 'homepageAnnouncementSlot';
       heroSec.after(newsWrap);
     }
   }
+
   if (!newsWrap) return;
 
   if (!homeNews.length) {
