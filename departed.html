@@ -174,6 +174,7 @@
         <table class="dep-table" id="depTable">
           <thead>
          <tr>
+  <th class="dep-th">Sınıf / Rütbe</th>
   <th class="dep-th">Adı</th>
   <th class="dep-th">Soyadı</th>
   <th class="dep-th">Sicil No</th>
@@ -430,7 +431,7 @@
 
     return `
       <tr class="${rowClass}">
-      
+        <td class="dep-td dep-td-rank">${r.rank || '-'}</td>
         <td class="dep-td">${r.name || '-'}</td>
         <td class="dep-td dep-td-surname">${r.surname || '-'}</td>
         <td class="dep-td dep-td-sicil">${r.sicil || '-'}</td>
