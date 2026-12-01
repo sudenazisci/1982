@@ -562,9 +562,6 @@ function initImageLightbox() {
 function initActivitySliders(container = document) {
   const sliderWraps = container.querySelectorAll('.act-slider-wrap');
   sliderWraps.forEach(wrap => {
-    if (wrap.dataset.sliderInit) return;
-    wrap.dataset.sliderInit = 'true';
-
     const track = wrap.querySelector('.act-slider-track');
     const prevBtn = wrap.querySelector('.act-slider-arrow.prev');
     const nextBtn = wrap.querySelector('.act-slider-arrow.next');
@@ -574,11 +571,16 @@ function initActivitySliders(container = document) {
     if (items.length <= 2) {
       prevBtn.style.display = 'none';
       nextBtn.style.display = 'none';
-      return;
+    } else {
+      prevBtn.style.display = 'flex';
+      nextBtn.style.display = 'flex';
     }
 
+    if (wrap.dataset.sliderInit) return;
+    wrap.dataset.sliderInit = 'true';
+
     const getScrollStep = () => {
-      const firstItem = items[0];
+      const firstItem = track.querySelector('.act-gallery-item');
       return firstItem ? (firstItem.offsetWidth + 20) : 320;
     };
 
@@ -612,7 +614,11 @@ function escapeHTML(str) {
 
 function formatDisplayDate(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr);
+  const str = String(dateStr).trim();
+  if (/^\d{4}$/.test(str) || /^\d{4}\s*[-–]\s*\d{4}$/.test(str) || /^\d{1,2}\.\d{1,2}\.\d{4}$/.test(str)) {
+    return str;
+  }
+  const d = new Date(str);
   if (!isNaN(d.getTime())) {
     return d.toLocaleDateString('tr-TR', {
       day: 'numeric',
@@ -620,7 +626,7 @@ function formatDisplayDate(dateStr) {
       year: 'numeric'
     });
   }
-  return String(dateStr).trim();
+  return str;
 }
 
 function sanitizeRichHtml(html) {
@@ -934,49 +940,134 @@ function findCategoryBlock(category) {
   return null;
 }
 
+function extractPlainText(htmlOrText) {
+  if (!htmlOrText) return '';
+  const tmp = document.createElement('div');
+  tmp.innerHTML = sanitizeRichHtml(htmlOrText);
+  return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+}
+
+function getOrCreateCategoryGallery(targetBlock) {
+  let track = targetBlock.querySelector('.act-slider-wrap .act-slider-track') || targetBlock.querySelector('.act-gallery');
+  if (!track) {
+    track = document.createElement('div');
+    track.className = 'act-gallery';
+    track.setAttribute('data-dynamic-gallery', 'true');
+    targetBlock.appendChild(track);
+  }
+  return track;
+}
+
+function syncCategoryBlockGalleries() {
+  document.querySelectorAll('#activities .act-block').forEach(block => {
+    const gallery = block.querySelector('.act-gallery');
+    if (!gallery) return;
+    const itemCount = gallery.querySelectorAll('.act-gallery-item').length;
+    const existingWrap = gallery.closest('.act-slider-wrap');
+
+    if (itemCount >= 3 && !existingWrap) {
+      const wrap = document.createElement('div');
+      wrap.className = 'act-slider-wrap';
+      wrap.setAttribute('data-dynamic-slider-upgraded', 'true');
+
+      const prevBtn = document.createElement('button');
+      prevBtn.className = 'act-slider-arrow prev';
+      prevBtn.setAttribute('aria-label', 'Önceki Fotoğraflar');
+      prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+
+      const nextBtn = document.createElement('button');
+      nextBtn.className = 'act-slider-arrow next';
+      nextBtn.setAttribute('aria-label', 'Sonraki Fotoğraflar');
+      nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
+
+      gallery.parentNode.insertBefore(wrap, gallery);
+      gallery.classList.remove('act-gallery-2');
+      gallery.classList.add('act-slider-track');
+      wrap.appendChild(prevBtn);
+      wrap.appendChild(gallery);
+      wrap.appendChild(nextBtn);
+    } else if (itemCount === 2 && !existingWrap) {
+      gallery.classList.add('act-gallery-2');
+    }
+  });
+}
+
 function renderDynamicActivities(items) {
-  // Önceki tüm dinamik listeleri temizle (silinen içerikler siteden de anında kalksın)
+  // Önceki tüm dinamik eklenen kartları/kutuları temizle
   const fallbackContainer = document.getElementById('dynamicActivitiesList');
   if (fallbackContainer) fallbackContainer.innerHTML = '';
-  document.querySelectorAll('#activities .act-category-dynamic-list').forEach(el => el.remove());
+  document.querySelectorAll('#activities [data-dynamic-act="true"], #activities .act-category-dynamic-list').forEach(el => el.remove());
+  document.querySelectorAll('#activities [data-dynamic-gallery="true"]').forEach(el => el.remove());
+  document.querySelectorAll('#activities [data-dynamic-slider-upgraded="true"]').forEach(wrap => {
+    const gallery = wrap.querySelector('.act-gallery');
+    if (gallery) {
+      gallery.classList.remove('act-slider-track');
+      wrap.parentNode.insertBefore(gallery, wrap);
+    }
+    wrap.remove();
+  });
 
-  if (!Array.isArray(items) || items.length === 0) return;
+  if (!Array.isArray(items) || items.length === 0) {
+    initActivitySliders(document);
+    return;
+  }
 
   items.forEach((item, index) => {
-    const safeTitle = escapeHTML(item.title);
-    const safeSummary = item.summary ? escapeHTML(item.summary) : '';
-    const safeDesc = sanitizeRichHtml(item.content || item.description || '');
+    const safeTitle = escapeHTML(item.title || 'Faaliyet');
+    const summaryText = extractPlainText(item.summary || '');
+    const contentText = extractPlainText(item.content || item.description || '');
+    let fullDescText = summaryText;
+    if (contentText && (!summaryText || !contentText.includes(summaryText))) {
+      fullDescText = summaryText ? `${summaryText} ${contentText}` : contentText;
+    }
+    const safeDescText = escapeHTML(fullDescText);
+    const safeRichDesc = sanitizeRichHtml(item.content || item.description || '');
     const safeSubtitle = escapeHTML(item.subtitle || item.category || 'Faaliyet');
     const safeDate = escapeHTML(formatDisplayDate(item.date));
-    const safeCaption = escapeHTML(item.caption || '');
+    const photos = Array.isArray(item.photos) ? item.photos.filter(Boolean) : [];
+    const embedUrl = getYoutubeEmbedUrl(item.video);
 
     const targetBlock = findCategoryBlock(item.category);
 
     if (targetBlock) {
-      // Seçilen mevcut kategori bloğunun içine ekle
-      let catList = targetBlock.querySelector('.act-category-dynamic-list');
-      if (!catList) {
-        catList = document.createElement('div');
-        catList.className = 'act-category-dynamic-list';
-        targetBlock.appendChild(catList);
+      if (photos.length > 0) {
+        // Seçilen kategorinin mevcut galeri/slider sırasının yanına doğrudan fotoğraf kartlarını ekle
+        const gallery = getOrCreateCategoryGallery(targetBlock);
+        const fullCaptionAttr = `${item.title || ''}${fullDescText ? ' – ' + fullDescText : ''}`;
+
+        photos.forEach((photoUrl, pIdx) => {
+          const fig = document.createElement('figure');
+          fig.className = 'act-gallery-item lightbox-trigger';
+          fig.setAttribute('data-dynamic-act', 'true');
+          fig.setAttribute('data-caption', fullCaptionAttr);
+
+          const captionBody = (pIdx === 0 && safeDescText) ? safeDescText : '';
+          fig.innerHTML = `
+            <div class="act-img-box"><img src="${escapeHTML(photoUrl)}" alt="${safeTitle}${photos.length > 1 ? ` ${pIdx + 1}` : ''}" loading="lazy" /></div>
+            <figcaption><strong>${safeTitle}</strong>${captionBody}</figcaption>
+          `;
+          gallery.appendChild(fig);
+        });
+      } else if (fullDescText || safeRichDesc) {
+        // Fotoğrafsız metin faaliyeti eklendiyse kategorinin altına açıklama kutusu olarak ekle
+        const noteBox = document.createElement('div');
+        noteBox.className = 'act-event-caption-box';
+        noteBox.setAttribute('data-dynamic-act', 'true');
+        noteBox.innerHTML = `
+          <p><strong>${safeTitle}</strong>${safeDate ? ` <span style="color:#64748b;font-size:0.82rem;font-weight:600;">(${safeDate})</span>` : ''}</p>
+          ${summaryText ? `<p>${escapeHTML(summaryText)}</p>` : ''}
+          ${safeRichDesc ? `<div class="act-block-desc rich-content">${safeRichDesc}</div>` : ''}
+        `;
+        targetBlock.appendChild(noteBox);
       }
 
-      const subEl = document.createElement('div');
-      subEl.className = 'act-sub-item';
-      subEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
-      subEl.innerHTML = `
-        <div class="act-sub-item-head">
-          <h4 class="act-sub-item-title">${safeTitle}</h4>
-          ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
-        </div>
-        ${safeSummary ? `<p class="act-sub-item-summary">${safeSummary}</p>` : ''}
-        ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
-        ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
-        ${renderVideoHtml(item.video, safeTitle)}
-      `;
-      catList.appendChild(subEl);
+      if (embedUrl) {
+        const videoWrap = document.createElement('div');
+        videoWrap.setAttribute('data-dynamic-act', 'true');
+        videoWrap.innerHTML = renderVideoHtml(item.video, safeTitle);
+        targetBlock.appendChild(videoWrap);
+      }
     } else if (fallbackContainer) {
-      // Eğer özel/bilinmeyen bir kategori ise yedek alana ekle
       const blockEl = document.createElement('div');
       blockEl.className = 'act-block dynamic-act-block';
       blockEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
@@ -990,18 +1081,18 @@ function renderDynamicActivities(items) {
               ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
             </div>
             <h3>${safeTitle}</h3>
-            ${safeSummary ? `<p class="act-sub-item-summary">${safeSummary}</p>` : ''}
-            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
+            ${summaryText ? `<p class="act-sub-item-summary">${escapeHTML(summaryText)}</p>` : ''}
+            ${safeRichDesc ? `<div class="act-block-desc rich-content">${safeRichDesc}</div>` : ''}
           </div>
         </div>
-        ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
+        ${renderPhotosHtml(photos, safeDescText, safeTitle)}
         ${renderVideoHtml(item.video, safeTitle)}
       `;
       fallbackContainer.appendChild(blockEl);
     }
   });
 
-  // Dinamik eklenen çoklu fotoğraf galerileri için slider kontrollerini başlat
+  syncCategoryBlockGalleries();
   initActivitySliders(document);
 }
 
