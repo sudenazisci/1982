@@ -644,17 +644,31 @@ function sanitizeRichHtml(html) {
 }
 
 async function initDynamicActivities() {
+  const NEWS_CACHE_KEY = '1982_home_news_cache';
+
+  // 1. ÖNCE KAYITLI DUYURULARI HEMEN GÖSTER
+  try {
+    const cachedNews = localStorage.getItem(NEWS_CACHE_KEY);
+
+    if (cachedNews) {
+      const parsedNews = JSON.parse(cachedNews);
+
+      if (Array.isArray(parsedNews)) {
+        renderDynamicNews(parsedNews);
+      }
+    }
+  } catch (cacheError) {
+    console.warn('Duyuru önbelleği okunamadı:', cacheError);
+  }
+
+  // 2. ARDINDAN GÜNCEL VERİYİ GOOGLE'DAN AL
   const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData&_=${Date.now()}`;
 
-  // Cache kullanmadan güncel veriyi al
-  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData&_t=${Date.now()}`;
+  let result = null;
 
-  const maxAttempts = 3;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      console.log(`Dinamik içerikler yükleniyor... Deneme ${attempt}/${maxAttempts}`);
-
       const response = await fetch(apiUrl, {
         method: 'GET',
         redirect: 'follow',
@@ -662,62 +676,64 @@ async function initDynamicActivities() {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP Hatası: ${response.status}`);
+        throw new Error(`HTTP hata: ${response.status}`);
       }
 
-      const result = await response.json();
+      const data = await response.json();
 
-      if (!result || result.status !== 'success') {
-        throw new Error('API başarılı yanıt vermedi.');
+      if (data && data.status === 'success') {
+        result = data;
+        break;
       }
 
-      console.log('Dinamik içerikler başarıyla alındı:', result);
-
-      // Faaliyetler
-      const actContainer = document.getElementById('dynamicActivitiesList');
-
-      if (
-        actContainer &&
-        Array.isArray(result.activities) &&
-        result.activities.length > 0
-      ) {
-        renderDynamicActivities(actContainer, result.activities);
-      }
-
-      // Duyurular - boş olsa bile fonksiyona gönder
-      renderDynamicNews(Array.isArray(result.news) ? result.news : []);
-
-      // Genel ayarlar
-      if (result.settings) {
-        applyDynamicSettings(result.settings);
-      }
-
-      // Yönetim kurulu
-      if (Array.isArray(result.management) && result.management.length > 0) {
-        applyDynamicManagement(result.management);
-      }
-
-      // Belgeler
-      if (Array.isArray(result.documents) && result.documents.length > 0) {
-        applyDynamicDocuments(result.documents);
-      }
-
-      // Başarılıysa tekrar denemeye gerek yok
-      return;
-
+      throw new Error('API başarılı veri döndürmedi.');
     } catch (err) {
-      console.error(
-        `Dinamik içerik yükleme hatası (${attempt}/${maxAttempts}):`,
-        err
-      );
+      console.warn(`Veri yükleme denemesi ${attempt}/3:`, err);
 
-      if (attempt < maxAttempts) {
-        await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+      if (attempt < 3) {
+        await new Promise(resolve => setTimeout(resolve, attempt * 700));
       }
     }
   }
 
-  console.error('Dinamik içerikler 3 denemede de yüklenemedi.');
+  // Google'dan veri alınamazsa önbellekteki duyuru ekranda kalır.
+  if (!result) {
+    console.error('Güncel veriler alınamadı. Önbellekteki veriler gösteriliyor.');
+    return;
+  }
+
+  // 3. GÜNCEL DUYURULARI GÖSTER VE ÖNBELLEĞE KAYDET
+  if (Array.isArray(result.news)) {
+    renderDynamicNews(result.news);
+
+    try {
+      localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(result.news));
+    } catch (cacheError) {
+      console.warn('Duyuru önbelleğe kaydedilemedi:', cacheError);
+    }
+  }
+
+  // 4. FAALİYETLER
+  const actContainer = document.getElementById('dynamicActivitiesList');
+
+  if (actContainer && Array.isArray(result.activities)) {
+    renderDynamicActivities(actContainer, result.activities);
+  }
+
+  // 5. GENEL AYARLAR
+  if (result.settings) {
+    applyDynamicSettings(result.settings);
+  }
+
+  // 6. YÖNETİM KURULU
+  if (Array.isArray(result.management)) {
+    applyDynamicManagement(result.management);
+  }
+
+  // 7. RESMİ BELGELER
+  if (Array.isArray(result.documents)) {
+    applyDynamicDocuments(result.documents);
+  }
 }
 
 function applyDynamicDocuments(docs) {
@@ -752,6 +768,17 @@ function renderDynamicNews(newsItems) {
       heroSec.after(newsWrap);
     }
   }
+
+  if (!newsWrap) return;
+
+  // Duyuru yoksa alanı temizle
+  if (!homeNews.length) {
+    newsWrap.innerHTML = '';
+    return;
+  }
+
+  // BURADAN SONRA MEVCUT newsWrap.innerHTML = `...`
+  // HTML tasarım kodun aynen devam edecek.
 
   if (!newsWrap) return;
 
