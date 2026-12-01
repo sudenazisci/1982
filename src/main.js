@@ -1,7 +1,6 @@
 // ==========================================
-// 1982 MEZUNU HAVACILАР DERNEĞİ - MAIN JS
+// 1982 MEZUNU HAVACILAR DERNEĞİ - MAIN JS
 // ==========================================
-
 
 // ---- DOM Ready ----
 document.addEventListener('DOMContentLoaded', () => {
@@ -81,13 +80,16 @@ function initHero() {
     hero.classList.add('loaded');
   }, 100);
 
-  // Try to load the hero image (user should place it as src/assets/hero-painting.jpg)
+  // Try to load the hero image
   const heroImg = document.getElementById('heroBgImg');
+
   if (heroImg) {
     heroImg.addEventListener('error', () => {
       // Fallback: Create a beautiful CSS gradient background
       heroImg.style.display = 'none';
+
       const wrapper = heroImg.closest('.hero-image-wrapper');
+
       if (wrapper) {
         wrapper.style.background = `
           linear-gradient(
@@ -99,17 +101,19 @@ function initHero() {
             #0d1b2a 100%
           )
         `;
-        // Add some aviation-themed CSS pattern
+
         wrapper.style.backgroundSize = '400% 400%';
         wrapper.style.animation = 'gradientShift 12s ease infinite';
 
         const style = document.createElement('style');
+
         style.textContent = `
           @keyframes gradientShift {
             0%, 100% { background-position: 0% 50%; }
             50% { background-position: 100% 50%; }
           }
         `;
+
         document.head.appendChild(style);
       }
     });
@@ -117,10 +121,9 @@ function initHero() {
 }
 
 // ==========================================
-// SCROLL ANIMATIONS (Intersection Observer)
+// SCROLL ANIMATIONS
 // ==========================================
 function initScrollAnimations() {
-  // Add reveal class to animatable elements
   const animatables = document.querySelectorAll(`
     .about-info-card,
     .membership-card,
@@ -184,10 +187,12 @@ function animateCounter(el) {
 
   const timer = setInterval(() => {
     current += step;
+
     if (current >= target) {
       current = target;
       clearInterval(timer);
     }
+
     el.textContent = Math.floor(current);
   }, 16);
 }
@@ -198,10 +203,19 @@ function animateCounter(el) {
 function initSmoothScroll() {
   const isCurrentPage = (urlPath) => {
     if (!urlPath) return true;
+
     const clean = urlPath.replace(/^\.\//, '').replace(/^\//, '');
     const current = window.location.pathname.replace(/^\.\//, '').replace(/^\//, '');
+
     if (clean === current) return true;
-    if ((current === '' || current.endsWith('index.html')) && (clean === '' || clean.endsWith('index.html'))) return true;
+
+    if (
+      (current === '' || current.endsWith('index.html')) &&
+      (clean === '' || clean.endsWith('index.html'))
+    ) {
+      return true;
+    }
+
     return false;
   };
 
@@ -215,12 +229,19 @@ function initSmoothScroll() {
 
       if (isCurrentPage(path)) {
         const target = document.getElementById(hash);
+
         if (target) {
           e.preventDefault();
+
           const nav = document.getElementById('navbar');
           const offset = (nav ? nav.offsetHeight : 80) + 8;
           const top = target.getBoundingClientRect().top + window.scrollY - offset;
-          window.scrollTo({ top, behavior: 'smooth' });
+
+          window.scrollTo({
+            top,
+            behavior: 'smooth'
+          });
+
           if (window.history && window.history.pushState) {
             window.history.pushState(null, '', `#${hash}`);
           }
@@ -238,14 +259,20 @@ function initScrollToTop() {
   if (!btn) return;
 
   window.addEventListener('scroll', () => {
-    btn.classList.toggle('visible', window.scrollY > 400);
+    if (window.scrollY > 400) {
+      btn.classList.add('visible');
+    } else {
+      btn.classList.remove('visible');
+    }
   }, { passive: true });
 
   btn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
   });
 }
-
 // ==========================================
 // ACTIVE NAV LINKS (scroll spy)
 // ==========================================
@@ -290,7 +317,8 @@ function initParallax() {
 // COPY IBAN
 // ==========================================
 window.copyIban = function () {
-  const iban = 'TR97 0006 4000 0013 4560 4835 26';
+  const ibanEl = document.getElementById('ibanText');
+  const iban = (ibanEl && ibanEl.textContent.trim()) || 'TR97 0006 4000 0013 4560 4835 26';
   const btn = document.getElementById('copyIbanBtn');
 
   if (navigator.clipboard) {
@@ -428,24 +456,29 @@ function initTextReveal() {
     '.purpose-lead, .purpose-list li, .act-row, .history-box, .give-intro p, .give-card, .reach-intro p, ' +
     '.call-card, .reach-list > div, .hero-eyebrow, .hero-desc, .hero-cta, .foot-col, .foot-brand, .board-section-title'
   );
+
   blocks.forEach(el => {
     el.classList.add('rv');
     const siblings = el.parentElement ? Array.from(el.parentElement.children) : [];
     el.style.setProperty('--d', `${Math.min(siblings.indexOf(el), 6) * 90}ms`);
   });
+
   const figures = document.querySelectorAll(
     '.about-photos figure, .act-media img, .gallery-grid figure, .history-photo, .foot-ata, .act-photo-item'
   );
+
   figures.forEach((el, i) => {
     el.classList.add('img-rv');
     el.style.setProperty('--d', `${(i % 3) * 120}ms`);
   });
 
   const targets = [...titles, ...blocks, ...figures];
+
   if (reduce || !('IntersectionObserver' in window)) {
     targets.forEach(t => t.classList.add('in'));
     return;
   }
+
   const io = new IntersectionObserver(entries => {
     entries.forEach(e => {
       if (e.isIntersecting) {
@@ -453,7 +486,11 @@ function initTextReveal() {
         io.unobserve(e.target);
       }
     });
-  }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+  }, {
+    threshold: 0.12,
+    rootMargin: '0px 0px -6% 0px'
+  });
+
   targets.forEach(t => io.observe(t));
 }
 
@@ -503,7 +540,7 @@ function initImageLightbox() {
     const trigger = e.target.closest('.lightbox-trigger');
     if (!trigger) return;
     const img = trigger.querySelector('img');
-    const src = img?.currentSrc || img?.src || trigger.getAttribute('data-full');
+    const src = trigger.getAttribute('data-full') || img?.currentSrc || img?.src;
     const caption = trigger.getAttribute('data-caption') || img?.alt || trigger.querySelector('figcaption')?.textContent?.trim();
     if (src) openLightbox(src, caption);
   });
@@ -577,7 +614,11 @@ function formatDisplayDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   if (!isNaN(d.getTime())) {
-    return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    return d.toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
   }
   return String(dateStr).trim();
 }
@@ -598,24 +639,25 @@ function sanitizeRichHtml(html) {
 
 async function initDynamicActivities() {
   const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
-  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData`;
+  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData&_t=${Date.now()}`;
 
   try {
-    const response = await fetch(apiUrl, { method: 'GET', redirect: 'follow' });
+    const response = await fetch(apiUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      cache: 'no-store'
+    });
+
     if (!response.ok) return;
 
     const result = await response.json();
-    if (result && result.status === 'success') {
-      // 1. Faaliyetleri Render Et
-      const actContainer = document.getElementById('dynamicActivitiesList');
-      if (actContainer && Array.isArray(result.activities) && result.activities.length > 0) {
-        renderDynamicActivities(actContainer, result.activities);
-      }
 
-      // 2. Duyuruları Render Et
-      if (Array.isArray(result.news) && result.news.length > 0) {
-        renderDynamicNews(result.news);
-      }
+    if (result && result.status === 'success') {
+      // 1. Admin faaliyetlerini mevcut 6 kategori bölümüne ekle; silinenler temizlenir.
+      renderDynamicActivities(Array.isArray(result.activities) ? result.activities : []);
+
+      // 2. Duyuruları Render Et (silindiyse Hero altı duyuru alanı temizlenir)
+      renderDynamicNews(Array.isArray(result.news) ? result.news : []);
 
       // 3. Genel Ayarları ve İletişim Bilgilerini Güncelle
       if (result.settings) {
@@ -656,10 +698,8 @@ function applyDynamicDocuments(docs) {
 }
 
 function renderDynamicNews(newsItems) {
-  const homeNews = newsItems.filter(n => n.showOnHome !== false);
-  if (!homeNews.length) return;
+  const homeNews = (newsItems || []).filter(n => n.showOnHome !== false);
 
-  // Seçenek 2: Hero alanının hemen altı
   let newsWrap = document.getElementById('homepageAnnouncementSlot');
   if (!newsWrap) {
     const heroSec = document.getElementById('hero');
@@ -671,6 +711,11 @@ function renderDynamicNews(newsItems) {
   }
   if (!newsWrap) return;
 
+  if (!homeNews.length) {
+    newsWrap.innerHTML = '';
+    return;
+  }
+
   newsWrap.innerHTML = `
     <section class="homepage-announcement-section" style="background: linear-gradient(135deg, #0d1b2a 0%, #15273b 100%); padding: 1.8rem 0; border-top: 3px solid var(--gold, #c9a84c); border-bottom: 3px solid var(--gold, #c9a84c); box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
       <div class="container" style="max-width: 1000px; margin: 0 auto; padding: 0 1rem;">
@@ -681,18 +726,39 @@ function renderDynamicNews(newsItems) {
           <span style="font-size: 0.78rem; color: #94a3b8; font-weight: 600;">1982 Mezunu Havacılar Derneği</span>
         </div>
         <div class="news-list" style="display: flex; flex-direction: column; gap: 1.2rem;">
-          ${homeNews.map(n => `
-            <div class="news-card" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 1.4rem; transition: all 0.2s;">
-              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.6rem;">
-                <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-                  ${n.category ? `<span style="background: #c9a84c; color: #0d1b2a; font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; text-transform: uppercase;">${escapeHTML(n.category)}</span>` : ''}
-                  <h3 style="font-size: 1.2rem; font-weight: 700; color: #ffffff; margin: 0;">${escapeHTML(n.title)}</h3>
-                </div>
-                ${n.date ? `<span style="font-size: 0.82rem; color: #cbd5e1;"><i class="far fa-calendar-alt"></i> ${escapeHTML(n.date)}</span>` : ''}
+          ${homeNews.map(n => {
+            const allImgs = [];
+            if (n.coverImage) allImgs.push(String(n.coverImage).trim());
+            if (Array.isArray(n.images)) {
+              n.images.forEach(u => {
+                const trimmed = String(u || '').trim();
+                if (trimmed && !allImgs.includes(trimmed)) allImgs.push(trimmed);
+              });
+            }
+            const galleryHtml = allImgs.length ? `
+              <div class="news-photo-strip" style="display: flex; gap: 0.75rem; overflow-x: auto; padding: 0.85rem 0 0.25rem; margin-top: 0.6rem;">
+                ${allImgs.map((imgUrl, idx) => `
+                  <figure class="news-photo-item lightbox-trigger" data-full="${escapeHTML(imgUrl)}" data-caption="${escapeHTML(n.title)}${allImgs.length > 1 ? ` (${idx + 1}/${allImgs.length})` : ''}" style="flex: 0 0 auto; margin: 0; cursor: zoom-in; border-radius: 8px; overflow: hidden; border: 1px solid rgba(201,168,76,0.35); background: rgba(0,0,0,0.2);">
+                    <img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(n.title)}" loading="lazy" style="display: block; width: ${allImgs.length === 1 ? '220px' : '150px'}; height: 120px; object-fit: cover;" />
+                  </figure>
+                `).join('')}
               </div>
-              ${n.content ? `<div class="rich-content" style="font-size: 0.95rem; color: #e2e8f0; line-height: 1.6; margin-top: 0.6rem;">${sanitizeRichHtml(n.content)}</div>` : ''}
-            </div>
-          `).join('')}
+            ` : '';
+
+            return `
+              <div class="news-card" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 1.4rem; transition: all 0.2s;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.6rem;">
+                  <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                    ${n.category ? `<span style="background: #c9a84c; color: #0d1b2a; font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; text-transform: uppercase;">${escapeHTML(n.category)}</span>` : ''}
+                    <h3 style="font-size: 1.2rem; font-weight: 700; color: #ffffff; margin: 0;">${escapeHTML(n.title)}</h3>
+                  </div>
+                  ${n.date ? `<span style="font-size: 0.82rem; color: #cbd5e1;"><i class="far fa-calendar-alt"></i> ${escapeHTML(n.date)}</span>` : ''}
+                </div>
+                ${n.content ? `<div class="rich-content" style="font-size: 0.95rem; color: #e2e8f0; line-height: 1.6; margin-top: 0.6rem;">${sanitizeRichHtml(n.content)}</div>` : ''}
+                ${galleryHtml}
+              </div>
+            `;
+          }).join('')}
         </div>
       </div>
     </section>
@@ -704,10 +770,31 @@ function applyDynamicSettings(settings) {
     const ibanEl = document.getElementById('ibanText');
     if (ibanEl) ibanEl.textContent = settings.iban;
   }
+  if (settings.bank_name) {
+    const bankEl = document.querySelector('.give-bank strong');
+    if (bankEl) bankEl.textContent = settings.bank_name;
+  }
+  if (settings.phone) {
+    const telClean = settings.phone.replace(/[^+\d]/g, '');
+    document.querySelectorAll('a[href^="tel:"]').forEach(a => {
+      if (telClean) a.href = `tel:${telClean.startsWith('0') ? '+9' + telClean : telClean}`;
+      if (!a.classList.contains('call-act')) a.textContent = settings.phone;
+    });
+  }
+  if (settings.email) {
+    document.querySelectorAll('a[href^="mailto:"]').forEach(a => {
+      a.href = `mailto:${settings.email}`;
+      const addrSpan = a.querySelector('.contact-email-addr');
+      if (addrSpan) {
+        addrSpan.textContent = settings.email;
+      } else if (a.textContent.includes('@')) {
+        a.textContent = settings.email;
+      }
+    });
+  }
 }
 
 function applyDynamicManagement(mgmtList) {
-  // Kurucu üyeler
   const founders = mgmtList.filter(m => m.boardType === 'Kurucu Üyeler');
   const board = mgmtList.filter(m => m.boardType === 'Yönetim Kurulu');
   const audit = mgmtList.filter(m => m.boardType === 'Denetim Kurulu');
@@ -757,6 +844,20 @@ function applyDynamicManagement(mgmtList) {
   }
 }
 
+function getYoutubeEmbedUrl(rawUrl) {
+  if (!rawUrl) return '';
+  if (typeof rawUrl === 'object' && rawUrl.embedUrl) return rawUrl.embedUrl;
+  const str = String(rawUrl).trim();
+  if (!str) return '';
+  if (str.includes('youtube.com/embed/')) return str;
+
+  const match = str.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (match && match[1]) {
+    return `https://www.youtube.com/embed/${match[1]}`;
+  }
+  return '';
+}
+
 function renderPhotosHtml(photos, safeCaption, safeTitle) {
   if (!Array.isArray(photos) || photos.length === 0) return '';
   if (photos.length === 1) {
@@ -798,12 +899,13 @@ function renderPhotosHtml(photos, safeCaption, safeTitle) {
 }
 
 function renderVideoHtml(video, safeTitle) {
-  if (!video || !video.embedUrl) return '';
+  const embedUrl = getYoutubeEmbedUrl(video);
+  if (!embedUrl) return '';
   return `
     <div class="act-video-wrap">
       <div class="act-video-responsive">
         <iframe 
-          src="${escapeHTML(video.embedUrl)}" 
+          src="${escapeHTML(embedUrl)}" 
           title="${safeTitle}" 
           loading="lazy" 
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
@@ -814,81 +916,72 @@ function renderVideoHtml(video, safeTitle) {
   `;
 }
 
-function renderDynamicActivities(container, items) {
-  container.innerHTML = '';
+function findCategoryBlock(category) {
+  const raw = String(category || '').trim().toLocaleLowerCase('tr-TR');
+  const map = [
+    { id: 'faaliyet-egitim', keys: ['eğitime destek', 'egitime destek', '01'] },
+    { id: 'faaliyet-afet', keys: ['afet ve yangın', 'afet dayanışması', 'afet', 'yangın', '02'] },
+    { id: 'faaliyet-yardim', keys: ['nakdi ve ayni', 'medikal', 'ayni yardım', 'yardım', '03'] },
+    { id: 'faaliyet-dayanisma', keys: ['acı tatlı', 'aci tatli', 'şehit', 'lokma', '04'] },
+    { id: 'faaliyet-mutlu', keys: ['mutlu günler', 'mutlu gunler', 'genel faaliyet', '05'] },
+    { id: 'faaliyet-kamplar', keys: ['grup kampları', 'grup kamplari', 'devre buluşma', 'buluşma', '06'] }
+  ];
+  for (const entry of map) {
+    if (entry.keys.some(k => raw.includes(k))) {
+      return document.getElementById(entry.id);
+    }
+  }
+  return null;
+}
+
+function renderDynamicActivities(items) {
+  // Önceki tüm dinamik listeleri temizle (silinen içerikler siteden de anında kalksın)
+  const fallbackContainer = document.getElementById('dynamicActivitiesList');
+  if (fallbackContainer) fallbackContainer.innerHTML = '';
+  document.querySelectorAll('#activities .act-category-dynamic-list').forEach(el => el.remove());
+
+  if (!Array.isArray(items) || items.length === 0) return;
 
   items.forEach((item, index) => {
-    const blockEl = document.createElement('div');
-    const blockType = item.blockType || 'activity';
-    blockEl.className = `act-block dynamic-act-block block-type-${blockType}`;
-    blockEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
-
     const safeTitle = escapeHTML(item.title);
-    const safeDesc = sanitizeRichHtml(item.content || item.description);
+    const safeSummary = item.summary ? escapeHTML(item.summary) : '';
+    const safeDesc = sanitizeRichHtml(item.content || item.description || '');
     const safeSubtitle = escapeHTML(item.subtitle || item.category || 'Faaliyet');
     const safeDate = escapeHTML(formatDisplayDate(item.date));
-    const safeCaption = escapeHTML(item.caption);
-    const orderNo = String(item.order && item.order < 9000 ? Math.floor(item.order / 10 || index + 7) : (index + 7)).padStart(2, '0');
+    const safeCaption = escapeHTML(item.caption || '');
 
-    let html = '';
+    const targetBlock = findCategoryBlock(item.category);
 
-    // Blok Türüne Göre Render
-    if (blockType === 'text') {
-      // 1. Zengin Metin Bloğu
-      html = `
-        <div class="act-block-header">
-          <div class="act-block-title-wrap" style="width: 100%;">
-            ${safeSubtitle ? `<div class="act-meta"><span class="act-category-badge">${safeSubtitle}</span></div>` : ''}
-            <h3>${safeTitle}</h3>
-            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
-          </div>
+    if (targetBlock) {
+      // Seçilen mevcut kategori bloğunun içine ekle
+      let catList = targetBlock.querySelector('.act-category-dynamic-list');
+      if (!catList) {
+        catList = document.createElement('div');
+        catList.className = 'act-category-dynamic-list';
+        targetBlock.appendChild(catList);
+      }
+
+      const subEl = document.createElement('div');
+      subEl.className = 'act-sub-item';
+      subEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
+      subEl.innerHTML = `
+        <div class="act-sub-item-head">
+          <h4 class="act-sub-item-title">${safeTitle}</h4>
+          ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
         </div>
-      `;
-    } else if (blockType === 'gallery') {
-      // 2. Fotoğraf Galerisi Bloğu
-      html = `
-        <div class="act-block-header">
-          <div class="act-block-title-wrap" style="width: 100%;">
-            ${safeSubtitle ? `<div class="act-meta"><span class="act-category-badge">${safeSubtitle}</span></div>` : ''}
-            <h3>${safeTitle}</h3>
-            ${safeCaption ? `<p class="act-block-desc" style="color:#64748b; font-style:italic;">${safeCaption}</p>` : ''}
-          </div>
-        </div>
+        ${safeSummary ? `<p class="act-sub-item-summary">${safeSummary}</p>` : ''}
+        ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
         ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
-      `;
-    } else if (blockType === 'news') {
-      // 3. Duyuru & Haber Bloğu
-      html = `
-        <div class="act-block-header">
-          <div class="act-block-title-wrap" style="width: 100%;">
-            <div class="act-meta">
-              <span class="act-category-badge" style="background:#fee2e2; color:#dc2626; border-color:#fca5a5;">
-                <i class="fas fa-bullhorn" style="margin-right:3px;"></i> ${safeSubtitle || 'Duyuru'}
-              </span>
-              ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
-            </div>
-            <h3>${safeTitle}</h3>
-            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
-          </div>
-        </div>
-        ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
-      `;
-    } else if (blockType === 'video') {
-      // 4. Video Bloğu
-      html = `
-        <div class="act-block-header">
-          <div class="act-block-title-wrap" style="width: 100%;">
-            ${safeSubtitle ? `<div class="act-meta"><span class="act-category-badge">${safeSubtitle}</span></div>` : ''}
-            <h3>${safeTitle}</h3>
-            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
-          </div>
-        </div>
         ${renderVideoHtml(item.video, safeTitle)}
-        ${safeCaption ? `<p style="font-size:0.85rem; color:#64748b; margin-top:0.6rem;">${safeCaption}</p>` : ''}
       `;
-    } else {
-      // 5. Kapsamlı Faaliyet Bloğu (Standart)
-      html = `
+      catList.appendChild(subEl);
+    } else if (fallbackContainer) {
+      // Eğer özel/bilinmeyen bir kategori ise yedek alana ekle
+      const blockEl = document.createElement('div');
+      blockEl.className = 'act-block dynamic-act-block';
+      blockEl.id = `faaliyet-dinamik-${item.id || index + 1}`;
+      const orderNo = String(index + 7).padStart(2, '0');
+      blockEl.innerHTML = `
         <div class="act-block-header">
           <span class="act-no">${orderNo}</span>
           <div class="act-block-title-wrap">
@@ -897,25 +990,21 @@ function renderDynamicActivities(container, items) {
               ${safeDate ? `<span class="act-date-badge"><i class="far fa-calendar-alt"></i> ${safeDate}</span>` : ''}
             </div>
             <h3>${safeTitle}</h3>
-            <div class="act-block-desc rich-content">${safeDesc}</div>
+            ${safeSummary ? `<p class="act-sub-item-summary">${safeSummary}</p>` : ''}
+            ${safeDesc ? `<div class="act-block-desc rich-content">${safeDesc}</div>` : ''}
           </div>
         </div>
         ${renderPhotosHtml(item.photos, safeCaption, safeTitle)}
         ${renderVideoHtml(item.video, safeTitle)}
       `;
+      fallbackContainer.appendChild(blockEl);
     }
-
-    blockEl.innerHTML = html;
-    container.appendChild(blockEl);
   });
 
-  // Dinamik eklenen galeri slider ve animasyonları başlat
-  initActivitySliders(container);
+  // Dinamik eklenen çoklu fotoğraf galerileri için slider kontrollerini başlat
+  initActivitySliders(document);
 }
 
 // Konsol / test erişimi için global referanslar
 window.loadDynamicActivities = initDynamicActivities;
 window.renderDynamicActivities = renderDynamicActivities;
-
-
-

@@ -492,8 +492,8 @@
       });
 
       // Dinamik CMS Verilerini Getir ve Listeyi Güncelle
-      const API_URL = 'https://script.google.com/macros/s/AKfycbwAnWMZwiibhVrTEDd1ugDaWEia-jEgr5xlSjAXG8Xy0jxm8zv93bjDm2ZCidxcEy3PvA/exec?action=getAllPublicData';
-      fetch(API_URL)
+      const API_URL = 'https://script.google.com/macros/s/AKfycbwAnWMZwiibhVrTEDd1ugDaWEia-jEgr5xlSjAXG8Xy0jxm8zv93bjDm2ZCidxcEy3PvA/exec?action=getAllPublicData&_t=' + Date.now();
+      fetch(API_URL, { cache: 'no-store' })
         .then(res => res.json())
         .then(result => {
           if (result && result.status === 'success' && Array.isArray(result.departed) && result.departed.length >= 80) {

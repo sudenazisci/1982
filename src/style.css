@@ -8616,5 +8616,52 @@ body .page-hero {
   border-left: 4px solid #8b5cf6;
 }
 
+/* Mevcut Faaliyet Kategorisi İçine Eklenen Dinamik İçerikler */
+.act-category-dynamic-list {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px dashed rgba(201, 168, 76, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.act-sub-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid var(--gold);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.4rem;
+}
+
+.act-sub-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.act-sub-item-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--navy);
+  margin: 0;
+}
+
+.act-sub-item-summary {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0.3rem 0 0.5rem;
+  line-height: 1.55;
+}
+
+.act-sub-item .act-gallery,
+.act-sub-item .act-slider-wrap {
+  margin-top: 1rem;
+}
+
 
 
