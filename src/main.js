@@ -714,11 +714,9 @@ async function initDynamicActivities() {
   }
 
   // 4. FAALİYETLER
-  const actContainer = document.getElementById('dynamicActivitiesList');
-
-  if (actContainer && Array.isArray(result.activities)) {
-    renderDynamicActivities(actContainer, result.activities);
-  }
+if (Array.isArray(result.activities)) {
+  renderDynamicActivities(result.activities);
+}
 
   // 5. GENEL AYARLAR
   if (result.settings) {
