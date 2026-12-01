@@ -424,21 +424,27 @@
       }).join('');
     }
 
-    function populateYearFilter() {
-      const years = new Set();
-      departed.forEach(r => {
-        const d = parseTrDate(r.died);
-        if (d) years.add(d.getFullYear());
-      });
-      const sorted = [...years].sort((a, b) => b - a);
-      const sel = document.getElementById('depYearFilter');
-      sorted.forEach(y => {
-        const opt = document.createElement('option');
-        opt.value = y;
-        opt.textContent = y;
-        sel.appendChild(opt);
-      });
-    }
+   function populateYearFilter() {
+  const years = new Set();
+
+  departed.forEach(r => {
+    const d = parseTrDate(r.died);
+    if (d) years.add(d.getFullYear());
+  });
+
+  const sorted = [...years].sort((a, b) => b - a);
+  const sel = document.getElementById('depYearFilter');
+
+  // Önce eski yıl seçeneklerini temizle, "Tüm Yıllar" kalsın
+  sel.innerHTML = '<option value="">Tüm Yıllar</option>';
+
+  sorted.forEach(y => {
+    const opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = y;
+    sel.appendChild(opt);
+  });
+}
 
     function filterAndSort() {
       const q = document.getElementById('depSearch').value.trim().toLowerCase();
@@ -496,34 +502,113 @@
         filterAndSort();
       });
 
-      // Dinamik CMS Verilerini Getir ve Listeyi Güncelle
-      const API_URL = 'https://script.google.com/macros/s/AKfycbwAnWMZwiibhVrTEDd1ugDaWEia-jEgr5xlSjAXG8Xy0jxm8zv93bjDm2ZCidxcEy3PvA/exec?action=getAllPublicData&_t=' + Date.now();
-      fetch(API_URL, { method: 'GET', redirect: 'follow' })
-        .then(res => res.json())
-        .then(result => {
-          if (result && result.status === 'success' && Array.isArray(result.departed) && result.departed.length >= 80) {
-            // E-Tabloda tüm kayıtlar hazır olduğunda listeyi güncelle
-            departed.length = 0;
-            result.departed.forEach(item => departed.push(item));
-            populateYearFilter();
-            filterAndSort();
-          } else if (result && result.status === 'success' && Array.isArray(result.departed) && result.departed.length > 0) {
-            // E-Tablodaki az sayıdaki kayıt için 84 yerel kaydı ASLA silme, mevcutların üzerine güncelle
-            result.departed.forEach(item => {
-              const existingIndex = departed.findIndex(d => d.no === item.no || (d.sicil && d.sicil === item.sicil));
-              if (existingIndex !== -1) {
-                departed[existingIndex] = Object.assign({}, departed[existingIndex], item);
-              } else {
-                departed.push(item);
-              }
-            });
-            populateYearFilter();
-            filterAndSort();
-          }
-        })
-        .catch(err => {
-          console.log('Dinamik vefat kayıtları yüklenemedi, yerel kayıtlar korunuyor:', err);
-        });
+     // ==========================================
+// DİNAMİK CMS VERİLERİ - MÜKERRER KAYIT KONTROLÜ
+// ==========================================
+
+function normalizeText(value) {
+  return String(value || '')
+    .toLocaleLowerCase('tr-TR')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function deduplicateDeparted(records) {
+  const seen = new Set();
+
+  return records.filter(item => {
+    const sicil = normalizeText(item.sicil);
+
+    // Sicil varsa sicil üzerinden, yoksa ad-soyad üzerinden kontrol
+    const key = sicil && sicil !== '-'
+      ? 'sicil:' + sicil
+      : 'name:' + normalizeText(item.name) + ':' + normalizeText(item.surname);
+
+    if (seen.has(key)) {
+      return false;
+    }
+
+    seen.add(key);
+    return true;
+  });
+}
+
+const API_URL =
+  'https://script.google.com/macros/s/AKfycbwAnWMZwiibhVrTEDd1ugDaWEia-jEgr5xlSjAXG8Xy0jxm8zv93bjDm2ZCidxcEy3PvA/exec?action=getAllPublicData&_t='
+  + Date.now();
+
+fetch(API_URL, { method: 'GET', redirect: 'follow' })
+  .then(res => res.json())
+  .then(result => {
+
+    if (
+      result &&
+      result.status === 'success' &&
+      Array.isArray(result.departed) &&
+      result.departed.length >= 80
+    ) {
+      // CMS verilerini al ve mükerrer kayıtları temizle
+      departed.length = 0;
+
+      const cleanRecords = deduplicateDeparted(result.departed);
+
+      cleanRecords.forEach(item => departed.push(item));
+
+    } else if (
+      result &&
+      result.status === 'success' &&
+      Array.isArray(result.departed) &&
+      result.departed.length > 0
+    ) {
+      // Az sayıdaki CMS kaydını yerel listeyle birleştir
+      result.departed.forEach(item => {
+        const existingIndex = departed.findIndex(d =>
+          (d.sicil && item.sicil && d.sicil === item.sicil) ||
+          (
+            normalizeText(d.name) === normalizeText(item.name) &&
+            normalizeText(d.surname) === normalizeText(item.surname)
+          )
+        );
+
+        if (existingIndex !== -1) {
+          departed[existingIndex] = Object.assign(
+            {},
+            departed[existingIndex],
+            item
+          );
+        } else {
+          departed.push(item);
+        }
+      });
+
+      // Birleştirme sonrasında da mükerrerleri temizle
+      const cleanRecords = deduplicateDeparted(departed);
+
+      departed.length = 0;
+      cleanRecords.forEach(item => departed.push(item));
+    }
+
+    // Liste ve filtreleri güncelle
+    populateYearFilter();
+    filterAndSort();
+
+    console.log('Aramızdan Ayrılanlar:', departed.length, 'tekil kayıt');
+  })
+  .catch(err => {
+    console.log(
+      'Dinamik vefat kayıtları yüklenemedi, yerel kayıtlar korunuyor:',
+      err
+    );
+
+    // CMS yüklenemezse yerel veriler de mükerrerlerden temizlenir
+    const cleanRecords = deduplicateDeparted(departed);
+
+    departed.length = 0;
+    cleanRecords.forEach(item => departed.push(item));
+
+    populateYearFilter();
+    filterAndSort();
+  });
     });
   </script>
 
