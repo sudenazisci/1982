@@ -650,8 +650,7 @@ async function initDynamicActivities() {
   try {
     const response = await fetch(apiUrl, {
       method: 'GET',
-      redirect: 'follow',
-      cache: 'no-store'
+      redirect: 'follow'
     });
 
     if (!response.ok) return;
