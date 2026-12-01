@@ -166,25 +166,23 @@
           </button>
         </div>
         <div class="dep-count-info">
-          <span id="depCountInfo">84 kayıt gösteriliyor</span>
-        </div>
+         <span id="depCountInfo">Toplam kayıt yükleniyor...</span>
       </div>
 
       <!-- Tablo -->
       <div class="dep-table-wrap">
         <table class="dep-table" id="depTable">
           <thead>
-            <tr>
-              <th class="dep-th dep-th-no">No</th>
-              <th class="dep-th">Sınıf / Rütbe</th>
-              <th class="dep-th">Adı</th>
-              <th class="dep-th">Soyadı</th>
-              <th class="dep-th">Sicil No</th>
-              <th class="dep-th">Ayrıldığı Tarih</th>
-              <th class="dep-th">Vefat Tarihi</th>
-              <th class="dep-th">Defin Yeri</th>
-              <th class="dep-th">Not</th>
-            </tr>
+         <tr>
+  <th class="dep-th">Sınıf / Rütbe</th>
+  <th class="dep-th">Adı</th>
+  <th class="dep-th">Soyadı</th>
+  <th class="dep-th">Sicil No</th>
+  <th class="dep-th">Ayrıldığı Tarih</th>
+  <th class="dep-th">Vefat Tarihi</th>
+  <th class="dep-th">Defin Yeri</th>
+  <th class="dep-th">Not</th>
+</tr>
           </thead>
           <tbody id="depTableBody">
             <!-- JavaScript ile doldurulacak -->
@@ -390,39 +388,61 @@
       return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
     }
 
-    function renderTable(data) {
-      const tbody = document.getElementById('depTableBody');
-      const noResult = document.getElementById('depNoResult');
-      const countInfo = document.getElementById('depCountInfo');
+   function renderTable(data) {
+  const tbody = document.getElementById('depTableBody');
+  const noResult = document.getElementById('depNoResult');
+  const countInfo = document.getElementById('depCountInfo');
 
-      if (data.length === 0) {
-        tbody.innerHTML = '';
-        noResult.style.display = 'flex';
-        countInfo.textContent = '0 kayıt gösteriliyor';
-        return;
-      }
+  // Gösterilen kayıt sayısı
+  const shownCount = data.length;
 
-      noResult.style.display = 'none';
-      countInfo.textContent = data.length + ' kayıt gösteriliyor';
+  // Toplam kayıt sayısını güncelle
+  const selectedYear = document.getElementById('depYearFilter')?.value || '';
+  const searchText = document.getElementById('depSearch')?.value.trim() || '';
 
-      tbody.innerHTML = data.map((r, i) => {
-        const rowClass = r.sehit ? 'dep-row dep-row-sehit' : (i % 2 === 0 ? 'dep-row dep-row-even' : 'dep-row dep-row-odd');
-        const noteCell = r.sehit
-          ? '<td class="dep-td dep-td-sehit"><span class="dep-sehit-badge"><i class="fas fa-star-and-crescent"></i> ŞEHİT</span></td>'
-          : `<td class="dep-td">${r.note}</td>`;
-        return `<tr class="${rowClass}">
-          <td class="dep-td dep-td-no">${r.no}</td>
-          <td class="dep-td dep-td-rank">${r.rank}</td>
-          <td class="dep-td">${r.name}</td>
-          <td class="dep-td dep-td-surname">${r.surname}</td>
-          <td class="dep-td dep-td-sicil">${r.sicil}</td>
-          <td class="dep-td">${r.left}</td>
-          <td class="dep-td">${r.died}</td>
-          <td class="dep-td dep-td-burial">${r.burial}</td>
-          ${noteCell}
-        </tr>`;
-      }).join('');
-    }
+  if (selectedYear) {
+    countInfo.textContent = `${shownCount} kayıt (${selectedYear} yılı)`;
+  } else if (searchText) {
+    countInfo.textContent = `${shownCount} kayıt bulundu`;
+  } else {
+    countInfo.textContent = `Toplam ${departed.length} kayıt`;
+  }
+
+  if (data.length === 0) {
+    tbody.innerHTML = '';
+    noResult.style.display = 'flex';
+    return;
+  }
+
+  noResult.style.display = 'none';
+
+  tbody.innerHTML = data.map((r, i) => {
+    const rowClass = r.sehit
+      ? 'dep-row dep-row-sehit'
+      : (i % 2 === 0 ? 'dep-row dep-row-even' : 'dep-row dep-row-odd');
+
+    const noteCell = r.sehit
+      ? `<td class="dep-td dep-td-sehit">
+           <span class="dep-sehit-badge">
+             <i class="fas fa-star-and-crescent"></i> ŞEHİT
+           </span>
+         </td>`
+      : `<td class="dep-td">${r.note || '-'}</td>`;
+
+    return `
+      <tr class="${rowClass}">
+        <td class="dep-td dep-td-rank">${r.rank || '-'}</td>
+        <td class="dep-td">${r.name || '-'}</td>
+        <td class="dep-td dep-td-surname">${r.surname || '-'}</td>
+        <td class="dep-td dep-td-sicil">${r.sicil || '-'}</td>
+        <td class="dep-td">${r.left || '-'}</td>
+        <td class="dep-td">${r.died || '-'}</td>
+        <td class="dep-td dep-td-burial">${r.burial || '-'}</td>
+        ${noteCell}
+      </tr>
+    `;
+  }).join('');
+}
 
    function populateYearFilter() {
   const years = new Set();
