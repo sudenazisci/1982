@@ -663,7 +663,7 @@ async function initDynamicActivities() {
 
   // 2. ARDINDAN GÜNCEL VERİYİ GOOGLE'DAN AL
   const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
-  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData&_=${Date.now()}`;
+  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAllPublicData&v=2&_=${Date.now()}`;
 
   let result = null;
 
@@ -714,9 +714,14 @@ async function initDynamicActivities() {
   }
 
   // 4. FAALİYETLER
-if (Array.isArray(result.activities)) {
-  renderDynamicActivities(result.activities);
-}
+  latestStaticActivityData = {
+    managed: result.staticActivitiesManaged === true,
+    items: Array.isArray(result.staticActivities) ? result.staticActivities : [],
+    activityCategories: Array.isArray(result.activityCategories) ? result.activityCategories : []
+  };
+  if (Array.isArray(result.activities)) {
+    renderDynamicActivities(result.activities);
+  }
 
   // 5. GENEL AYARLAR
   if (result.settings) {
@@ -1055,6 +1060,198 @@ function syncCategoryBlockGalleries() {
   });
 }
 
+// ==========================================
+// SİTEDEKİ MEVCUT FAALİYET FOTOĞRAFLARININ PANELDEN YÖNETİMİ
+// index.html'deki fotoğraflar ilk açılışta oldukları gibi görünür. Panelde yalnızca
+// değiştirilen kısım güncellenir; silinen ya da taslağa alınan fotoğraf siteden kalkar.
+// Veri alınamazsa site hiçbir değişiklik olmadan aynen görünür.
+// ==========================================
+let latestStaticActivityData = null;
+const STATIC_ACT_SNAPSHOT = new Map();
+const STATIC_CAT_SNAPSHOT = new Map();
+
+function normText(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim();
+}
+
+function snapshotStaticActivities() {
+  if (STATIC_ACT_SNAPSHOT.size || STATIC_CAT_SNAPSHOT.size) return;
+  document.querySelectorAll('#activities .act-block[id^="faaliyet-"]').forEach(block => {
+    const key = block.id.replace('faaliyet-', '');
+    const h3 = block.querySelector('.act-block-title-wrap h3');
+    const desc = block.querySelector('.act-block-title-wrap > p.act-block-desc');
+    STATIC_CAT_SNAPSHOT.set(key, {
+      h3,
+      desc,
+      title: h3 ? h3.textContent : '',
+      description: desc ? desc.textContent : ''
+    });
+    block.querySelectorAll('.act-gallery-item:not([data-dynamic-act])').forEach((fig, i) => {
+      const id = `sabit_${key}_${i + 1}`;
+      fig.setAttribute('data-static-act', id);
+      STATIC_ACT_SNAPSHOT.set(id, {
+        fig,
+        block,
+        html: fig.innerHTML,
+        caption: fig.getAttribute('data-caption'),
+        placeholder: document.createComment(id),
+        modified: false,
+        removed: false
+      });
+    });
+  });
+}
+
+function photoFileName(url) {
+  try {
+    return (decodeURIComponent(new URL(url, window.location.href).pathname).split('/').pop() || '').toLowerCase();
+  } catch (e) {
+    return String(url || '').toLowerCase();
+  }
+}
+
+function isSamePhoto(a, b) {
+  const fa = photoFileName(a);
+  const fb = photoFileName(b);
+  if (fa === fb) return true;
+  // Vite derlemesindeki "-AbCd1234" ekini yok say (05-Bm7vyeDc.jpg = 05.jpg)
+  const strip = f => f.replace(/-[A-Za-z0-9_-]{8}(\.[a-z0-9]+)$/i, '$1');
+  return strip(fa) === fb || fa === strip(fb);
+}
+
+function restoreStaticActivities() {
+  STATIC_ACT_SNAPSHOT.forEach(s => {
+    if (s.removed) {
+      s.placeholder.replaceWith(s.fig);
+      s.removed = false;
+    }
+    if (s.modified) {
+      s.fig.innerHTML = s.html;
+      if (s.caption === null) s.fig.removeAttribute('data-caption');
+      else s.fig.setAttribute('data-caption', s.caption);
+      s.modified = false;
+    }
+  });
+  STATIC_CAT_SNAPSHOT.forEach(c => {
+    if (c.h3 && c.h3.textContent !== c.title) c.h3.textContent = c.title;
+    if (c.desc && c.desc.textContent !== c.description) c.desc.textContent = c.description;
+  });
+}
+
+function updateStaticFigure(s, rec) {
+  const fig = s.fig;
+  const figcap = fig.querySelector('figcaption');
+  let changed = false;
+
+  if (figcap) {
+    const strong = figcap.querySelector('strong');
+    const small = figcap.querySelector('small');
+    const clone = figcap.cloneNode(true);
+    clone.querySelectorAll('strong, small').forEach(n => n.remove());
+    const same =
+      normText(rec.title) === normText(strong ? strong.textContent : '') &&
+      normText(rec.caption) === normText(clone.textContent) &&
+      normText(rec.note) === normText(small ? small.textContent : '');
+    if (!same) {
+      figcap.innerHTML = `<strong>${escapeHTML(rec.title || '')}</strong>${escapeHTML(rec.caption || '')}` +
+        (normText(rec.note) ? `<small style="color: #64748b; margin-top: 0.25rem; display: block; font-weight: 600;">${escapeHTML(rec.note)}</small>` : '');
+      changed = true;
+    }
+  }
+
+  const fallbackCaption = `${rec.title || ''}${rec.caption ? ' – ' + rec.caption : ''}`;
+  const wantedCaption = normText(rec.lightbox) ? rec.lightbox : fallbackCaption;
+  if (normText(wantedCaption) !== normText(s.caption)) {
+    fig.setAttribute('data-caption', wantedCaption);
+    changed = true;
+  }
+
+  const photos = Array.isArray(rec.photos) ? rec.photos.filter(Boolean) : [];
+  const img = fig.querySelector('img');
+  if (img && photos[0] && !isSamePhoto(photos[0], img.getAttribute('src'))) {
+    img.src = photos[0];
+    changed = true;
+  }
+
+  // Panelden eklenen ek fotoğraflar bu fotoğrafın hemen yanına gelir
+  let anchor = fig;
+  photos.slice(1).forEach((url, i) => {
+    const extra = document.createElement('figure');
+    extra.className = 'act-gallery-item lightbox-trigger';
+    extra.setAttribute('data-dynamic-act', 'true');
+    extra.setAttribute('data-caption', wantedCaption);
+    extra.innerHTML = `
+      <div class="act-img-box"><img src="${escapeHTML(url)}" alt="${escapeHTML(rec.title || '')} ${i + 2}" loading="lazy" /></div>
+      <figcaption><strong>${escapeHTML(rec.title || '')}</strong></figcaption>
+    `;
+    anchor.insertAdjacentElement('afterend', extra);
+    anchor = extra;
+  });
+
+  if (rec.video && getYoutubeEmbedUrl(rec.video)) {
+    const videoWrap = document.createElement('div');
+    videoWrap.setAttribute('data-dynamic-act', 'true');
+    videoWrap.innerHTML = renderVideoHtml(rec.video, escapeHTML(rec.title || ''));
+    s.block.appendChild(videoWrap);
+  }
+
+  s.modified = changed;
+}
+
+/**
+ * Sabit fotoğraflara panel verisini uygular.
+ * Başka bölüme taşınan kayıtları, normal (dinamik) faaliyet olarak eklenmek üzere döndürür.
+ */
+function applyStaticActivities(data) {
+  snapshotStaticActivities();
+  restoreStaticActivities();
+  if (!data) return [];
+
+  (data.activityCategories || []).forEach(c => {
+    const s = STATIC_CAT_SNAPSHOT.get(c.key);
+    if (!s) return;
+    if (s.h3 && normText(c.title) && normText(c.title) !== normText(s.title)) s.h3.textContent = c.title;
+    if (s.desc && normText(c.description) !== normText(s.description)) s.desc.textContent = c.description || '';
+  });
+
+  if (!data.managed) return [];
+
+  const byId = new Map((data.items || []).map(item => [item.id, item]));
+  const moved = [];
+  STATIC_ACT_SNAPSHOT.forEach((s, id) => {
+    const rec = byId.get(id);
+    const targetBlock = rec ? findCategoryBlock(rec.category) : null;
+    if (!rec || rec.hidden || (targetBlock && targetBlock !== s.block)) {
+      s.fig.replaceWith(s.placeholder);
+      s.removed = true;
+      if (rec && !rec.hidden) {
+        moved.push({
+          id: rec.id,
+          title: rec.title,
+          category: rec.category,
+          summary: rec.caption,
+          content: rec.lightbox,
+          photos: rec.photos,
+          video: rec.video
+        });
+      }
+      return;
+    }
+    updateStaticFigure(s, rec);
+  });
+  return moved;
+}
+
+/** İçinde hiç fotoğraf kalmayan galeri alanlarını gizler (boş kutu görünmesin). */
+function updateEmptyActivityGalleries() {
+  document.querySelectorAll('#activities .act-block').forEach(block => {
+    block.querySelectorAll('.act-slider-wrap, .act-gallery').forEach(el => {
+      const count = el.querySelectorAll('.act-gallery-item').length;
+      el.style.display = count ? '' : 'none';
+    });
+  });
+}
+
 function renderDynamicActivities(items) {
   // Önceki tüm dinamik eklenen kartları/kutuları temizle
   const fallbackContainer = document.getElementById('dynamicActivitiesList');
@@ -1070,7 +1267,12 @@ function renderDynamicActivities(items) {
     wrap.remove();
   });
 
-  if (!Array.isArray(items) || items.length === 0) {
+  const movedStaticItems = applyStaticActivities(latestStaticActivityData);
+  items = (Array.isArray(items) ? items : []).concat(movedStaticItems);
+
+  if (items.length === 0) {
+    updateEmptyActivityGalleries();
+    syncCategoryBlockGalleries();
     initActivitySliders(document);
     return;
   }
@@ -1155,6 +1357,7 @@ function renderDynamicActivities(items) {
     }
   });
 
+  updateEmptyActivityGalleries();
   syncCategoryBlockGalleries();
   initActivitySliders(document);
 }

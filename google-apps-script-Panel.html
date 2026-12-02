@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Yönetim Paneli · 1982 Havacılar Derneği</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #0d1b2a; --navy-light: #1b2d42; --navy-dark: #070d14;
+      --gold: #c9a84c; --gold-dark: #a88430; --gold-light: #fdfaf0;
+      --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;
+      --radius: 12px; --sidebar-w: 280px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Manrope", sans-serif; }
+    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+    .login-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #070d14 0%, #0d1b2a 100%); display: flex; align-items: center; justify-content: center; z-index: 99999; padding: 1.5rem; }
+    .login-box { background: white; border-radius: 20px; padding: 2.5rem; max-width: 440px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,0.4); text-align: center; border-top: 6px solid var(--gold); }
+    .login-crest { width: 72px; height: 72px; background: var(--navy); color: var(--gold); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1.2rem; border: 3px solid var(--gold); }
+    .login-title { font-size: 1.4rem; font-weight: 800; color: var(--navy); }
+    .login-sub { font-size: 0.85rem; color: var(--muted); margin: 0.4rem 0 1.5rem; line-height: 1.4; }
+    .login-admin-tag { background: #f1f5f9; padding: 0.6rem; border-radius: 8px; font-size: 0.82rem; margin-bottom: 1.2rem; color: #334155; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+    .login-input { width: 100%; padding: 0.9rem 1.1rem; border: 2px solid var(--border); border-radius: 10px; font-size: 1rem; margin-bottom: 1rem; }
+    .login-input:focus { outline: none; border-color: var(--navy); }
+    .login-btn { width: 100%; padding: 0.9rem; background: var(--navy); color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; }
+    .login-btn:hover { background: var(--navy-light); }
+    .login-err { color: #dc2626; font-size: 0.85rem; margin-top: 0.8rem; display: none; font-weight: 600; }
+    .app-layout { display: flex; width: 100%; min-height: 100vh; }
+    .sidebar { width: var(--sidebar-w); background: var(--navy); color: white; display: flex; flex-direction: column; flex-shrink: 0; border-right: 3px solid var(--gold); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .brand { padding: 1.8rem 1.4rem; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 0.9rem; }
+    .brand-logo { width: 44px; height: 44px; border-radius: 50%; background: var(--gold); color: var(--navy); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 800; }
+    .brand-text h1 { font-size: 1rem; font-weight: 800; color: white; line-height: 1.2; }
+    .brand-text span { font-size: 0.72rem; color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .nav-tabs { list-style: none; padding: 1.2rem 0.8rem; flex: 1; display: flex; flex-direction: column; gap: 0.35rem; }
+    .nav-item { display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1rem; border-radius: 8px; color: #cbd5e1; text-decoration: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+    .nav-item i { width: 20px; font-size: 1.05rem; text-align: center; }
+    .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }
+    .nav-item.active { background: var(--gold); color: var(--navy); font-weight: 800; }
+    .nav-item.active i { color: var(--navy); }
+    .sidebar-footer { padding: 1.2rem; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; }
+    .site-link { color: var(--gold); text-decoration: none; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 0.4rem; }
+    .logout-btn { background: rgba(255,255,255,0.1); border: none; color: white; padding: 0.4rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }
+    .content-area { flex: 1; padding: 2.2rem; overflow-y: auto; max-width: 1200px; margin: 0 auto; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem; }
+    .panel-title h2 { font-size: 1.6rem; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: 0.7rem; }
+    .panel-title p { font-size: 0.88rem; color: var(--muted); margin-top: 0.2rem; }
+    .btn-create { background: var(--navy); color: white; padding: 0.75rem 1.4rem; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; }
+    .btn-create:hover:not(:disabled) { background: var(--navy-light); }
+    .btn-create:disabled { opacity: 0.65; cursor: not-allowed; }
+    .search-filter-bar { display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: center; flex-wrap: wrap; }
+    .search-box { flex: 1; min-width: 260px; position: relative; }
+    .search-box i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .search-box input { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.9rem; }
+    .search-box input:focus { outline: none; border-color: var(--navy); }
+    .data-table-card { background: white; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.03); overflow-x: auto; overflow-y: hidden; }
+    .cms-table { width: 100%; min-width: 1050px; border-collapse: collapse; text-align: left; font-size: 0.88rem; }
+    .cms-table th { background: #f8fafc; padding: 1rem 1.2rem; font-weight: 700; color: var(--navy); border-bottom: 2px solid var(--border); }
+    .cms-table td { padding: 1rem 1.2rem; border-bottom: 1px solid var(--border); color: #334155; vertical-align: middle; }
+    .cms-table tr:hover { background: #fdfdfd; }
+    .badge { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px; display: inline-block; }
+    .badge-pub { background: #dcfce7; color: #166534; }
+    .badge-draft { background: #fef3c7; color: #92400e; }
+    .badge-sehit { background: #fee2e2; color: #991b1b; font-weight: 800; border: 1px solid #fecaca; }
+    .action-btns { display: flex; gap: 0.4rem; justify-content: flex-end; flex-wrap: wrap; min-width: 230px; } .btn-delete-departed { display: inline-flex !important; visibility: visible !important; opacity: 1 !important; background: #dc2626 !important; color: #fff !important; border: 1px solid #b91c1c !important; font-weight: 800 !important; padding: 0.55rem 0.8rem !important; white-space: nowrap !important; } .btn-delete-departed:hover { background: #b91c1c !important; color: #fff !important; }
+    .btn-act { padding: 0.45rem 0.8rem; border-radius: 6px; border: 1px solid var(--border); background: white; cursor: pointer; font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; }
+    .btn-act:hover { background: #f1f5f9; }
+    .btn-act.danger { color: #dc2626; border-color: #fecaca; }
+    .btn-act.danger:hover { background: #fee2e2; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(13,27,42,0.7); display: none; align-items: center; justify-content: center; z-index: 10000; padding: 1.5rem; overflow-y: auto; }
+    .modal-card { background: white; border-radius: 16px; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; padding: 2.2rem; box-shadow: 0 20px 60px rgba(0,0,0,0.3); position: relative; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+    .modal-header h3 { font-size: 1.3rem; font-weight: 800; color: var(--navy); display: flex; align-items: center; gap: 0.6rem; }
+    .modal-close { background: none; border: none; font-size: 1.4rem; color: var(--muted); cursor: pointer; }
+    .form-group { margin-bottom: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
+    .form-group label { font-size: 0.85rem; font-weight: 700; color: #1e293b; }
+    .form-control { padding: 0.75rem 0.9rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.92rem; }
+    .form-control:focus { outline: none; border-color: var(--navy); }
+    .form-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+    .form-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 0.8rem; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.2rem; }
+    .btn-cancel { background: #f1f5f9; border: 1px solid var(--border); color: #334155; padding: 0.75rem 1.4rem; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .btn-save { background: var(--navy); color: white; border: none; padding: 0.75rem 1.8rem; border-radius: 8px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; }
+    .btn-save:hover:not(:disabled) { background: var(--navy-light); }
+    .btn-save:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn-danger-solid { background: #dc2626; color: white; border: none; padding: 0.75rem 1.6rem; border-radius: 8px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; }
+    .btn-danger-solid:hover:not(:disabled) { background: #b91c1c; }
+    .btn-danger-solid:disabled { opacity: 0.65; cursor: not-allowed; }
+    .preview-thumb-wrap { position: relative; flex: 0 0 auto; width: 86px; height: 86px; }
+    .preview-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
+    .preview-thumb-remove { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(220,38,38,0.92); color: white; border: none; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+    .toast-box { position: fixed; bottom: 25px; right: 25px; background: var(--navy); color: white; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); border-left: 5px solid var(--gold); display: none; z-index: 999999; font-size: 0.9rem; font-weight: 600; }
+    .set-h3 { color:var(--navy); font-size:1.1rem; margin: 2rem 0 1rem; border-bottom:2px solid var(--border); padding-bottom:0.5rem; }
+    .set-h3:first-child { margin-top: 0; }
+    /* ---- v5.0 eklemeleri ---- */
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.9rem; margin-bottom: 1.4rem; }
+    .cat-card { background: #fff; border: 1.5px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.45rem; transition: border-color .15s, box-shadow .15s; }
+    .cat-card:hover { border-color: var(--gold); box-shadow: 0 4px 14px rgba(0,0,0,0.05); }
+    .cat-card.active { border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy) inset; }
+    .cat-card .cat-no { font-size: 0.75rem; font-weight: 800; color: var(--gold-dark); letter-spacing: .5px; }
+    .cat-card .cat-title { font-weight: 800; color: var(--navy); font-size: 0.95rem; line-height: 1.25; }
+    .cat-card .cat-count { font-size: 0.8rem; color: var(--muted); }
+    .cat-card .cat-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: auto; }
+    .cat-card .btn-act { font-size: 0.75rem; padding: 0.35rem 0.6rem; }
+    .filter-chip { padding: 0.5rem 0.9rem; border-radius: 999px; border: 1.5px solid var(--border); background: #fff; font-weight: 700; font-size: 0.8rem; cursor: pointer; color: #334155; }
+    .filter-chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .row-thumb { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; background: #f1f5f9; display: block; }
+    .row-thumb-empty { width: 54px; height: 54px; border-radius: 8px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #94a3b8; }
+    .badge-static { background: #e0e7ff; color: #3730a3; }
+    .badge-dyn { background: #f1f5f9; color: #334155; }
+    .info-box { background: var(--gold-light); border: 1px solid #ecd9a0; color: #5b4a16; border-radius: 10px; padding: 0.85rem 1rem; font-size: 0.85rem; line-height: 1.5; margin-bottom: 1.2rem; }
+    .info-box.blue { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+    .info-box.red { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .info-box ol, .info-box ul { margin: 0.4rem 0 0 1.2rem; }
+    .settings-card { background: #fff; border-radius: var(--radius); border: 1px solid var(--border); padding: 2rem; margin-top: 1.5rem; }
+    .content-area { min-width: 0; width: 100%; }
+    @media (max-width: 900px) {
+      body { display: block; }
+      .app-layout { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: sticky; top: 0; z-index: 50; border-right: none; border-bottom: 3px solid var(--gold); }
+      .brand { padding: 0.8rem 1rem; }
+      .nav-tabs { flex-direction: row; overflow-x: auto; padding: 0.5rem; gap: 0.3rem; }
+      .nav-item { white-space: nowrap; padding: 0.6rem 0.8rem; font-size: 0.82rem; }
+      .sidebar-footer { padding: 0.6rem 1rem; }
+      .content-area { padding: 1.1rem; max-width: 100vw; }
+      .cat-grid { grid-template-columns: 1fr 1fr; }
+      .cat-card .btn-act span { display: none; }
+      .panel-head .btn-create { width: 100%; justify-content: center; }
+      .modal-card { padding: 1.3rem; }
+      .panel-title h2 { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-overlay" id="loginScreen">
+    <div class="login-box">
+      <div class="login-crest"><i class="fas fa-plane-departure"></i></div>
+      <h2 class="login-title">Yönetim Paneli</h2>
+      <p class="login-sub">1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği</p>
+      <div class="login-admin-tag">
+        <i class="fas fa-shield-halved" style="color: #16a34a;"></i>
+        Yetkili Girişi: <strong>itsaygin@gmail.com</strong>
+      </div>
+      <input type="password" id="inputPass" class="login-input" placeholder="Yönetici Şifresini Giriniz..." onkeydown="if(event.key==='Enter') doLogin()">
+      <button type="button" class="login-btn" id="btnLogin" onclick="doLogin()">
+        <i class="fas fa-lock-open"></i> Güvenli Giriş Yap
+      </button>
+      <div class="login-err" id="loginErrText">Hatalı şifre! Lütfen tekrar deneyiniz.</div>
+    </div>
+  </div>
+  <div class="app-layout" id="mainApp" style="display: none;">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">82</div>
+        <div class="brand-text">
+          <h1>1982 HAVACILAR</h1>
+          <span>Yönetim Sistemi</span>
+        </div>
+      </div>
+      <ul class="nav-tabs">
+        <li class="nav-item active" data-tab="news" onclick="switchTab('news')"><i class="fas fa-bullhorn"></i><span>Duyurular & Haberler</span></li>
+        <li class="nav-item" data-tab="activities" onclick="switchTab('activities')"><i class="fas fa-award"></i><span>Faaliyetlerimiz</span></li>
+        <li class="nav-item" data-tab="departed" onclick="switchTab('departed')"><i class="fas fa-star-and-crescent"></i><span>Aramızdan Ayrılanlar</span></li>
+        <li class="nav-item" data-tab="management" onclick="switchTab('management')"><i class="fas fa-users-gear"></i><span>Yönetim & Denetim</span></li>
+        <li class="nav-item" data-tab="documents" onclick="switchTab('documents')"><i class="fas fa-file-pdf"></i><span>Resmi Belgeler & Tüzük</span></li>
+        <li class="nav-item" data-tab="settings" onclick="switchTab('settings')"><i class="fas fa-building-columns"></i><span>Bağış, İletişim & Ayarlar</span></li>
+      </ul>
+      <div class="sidebar-footer">
+        <a href="https://1982havacilar.org.tr/" target="_blank" class="site-link"><i class="fas fa-external-link-alt"></i> Canlı Siteyi Aç</a>
+        <button class="logout-btn" onclick="doLogout()"><i class="fas fa-right-from-bracket"></i> Çıkış</button>
+      </div>
+    </aside>
+    <main class="content-area">
+
+      <!-- DUYURULAR -->
+      <section id="tab-news" class="tab-pane">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-bullhorn" style="color: var(--gold);"></i> Duyurular ve Haberler</h2>
+            <p>Canlı web sitenizde yayınlanacak resmi duyuru, toplantı ve haberleri buradan yönetebilirsiniz.</p>
+          </div>
+          <button class="btn-create" onclick="openNewsModal()"><i class="fas fa-plus"></i> Yeni Duyuru Ekle</button>
+        </div>
+        <div class="search-filter-bar">
+          <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchNews" placeholder="Duyuru başlığı veya kategoride ara..." oninput="filterNews()"></div>
+        </div>
+        <div class="data-table-card">
+          <table class="cms-table">
+            <thead><tr><th>Başlık</th><th>Kategori</th><th>Tarih</th><th>Ana Sayfa</th><th>Sıra</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <tbody id="newsTableBody"><tr><td colspan="7" style="text-align:center;">Yükleniyor...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FAALİYETLER -->
+      <section id="tab-activities" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-award" style="color: var(--gold);"></i> Faaliyetlerimiz</h2>
+            <p>Sitedeki 6 bölümün tamamı burada. Bir bölüme tıklayarak içindeki fotoğraf ve yazıları görün, düzenleyin, silin ya da yenisini ekleyin.</p>
+          </div>
+          <button class="btn-create" onclick="openActivityModal()"><i class="fas fa-plus"></i> Yeni Faaliyet Ekle</button>
+        </div>
+        <div class="cat-grid" id="actCategoryGrid"></div>
+        <div class="search-filter-bar">
+          <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchActs" placeholder="Faaliyet ara..." oninput="filterActivities()"></div>
+          <button type="button" class="filter-chip active" id="chipAllActs" onclick="setActivityFilter('')">Tüm bölümler</button>
+        </div>
+        <div class="info-box blue" id="actStaticInfo" style="display:none;">
+          <i class="fas fa-circle-info"></i> <strong>"Sitedeki mevcut içerik"</strong> etiketli kayıtlar, sitede zaten görünen fotoğraflardır. Düzenlediğinizde sitede aynı yerde güncellenir, sildiğinizde siteden kalkar. (Bu özellik, sitenin yeni sürümü yayına alındığında çalışır.)
+        </div>
+        <div class="data-table-card">
+          <table class="cms-table">
+            <thead><tr><th style="width:70px;">Görsel</th><th>Başlık</th><th>Bölüm</th><th>Tür</th><th>Fotoğraf</th><th>Sıra</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <tbody id="actsTableBody"><tr><td colspan="8" style="text-align:center;">Yükleniyor...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VEFAT -->
+      <section id="tab-departed" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-star-and-crescent" style="color: var(--gold);"></i> Aramızdan Ayrılanlar <span id="depCountLabel" style="font-size:0.95rem;color:var(--muted);font-weight:700;"></span></h2>
+            <p>Aramızdan ayrılan devrelerimizin ve şehitlerimizin sicil, vefat tarihi ve kabir yeri kayıtlarını yönetin.</p>
+          </div>
+          <button class="btn-create" onclick="openDepartedModal()"><i class="fas fa-user-plus"></i> Yeni Vefat Kaydı Ekle</button>
+        </div>
+        <div class="search-filter-bar">
+          <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchDep" placeholder="İsim, soyisim veya sicil no ile ara..." oninput="filterDeparted()"></div>
+        </div>
+        <div class="data-table-card">
+          <table class="cms-table">
+            <thead><tr><th>No</th><th>Sınıf / Rütbe</th><th>Adı Soyadı</th><th>Sicil No</th><th>Vefat Tarihi</th><th>Defin Yeri</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <tbody id="depTableBody"><tr><td colspan="8" style="text-align:center;">Yükleniyor...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- YÖNETİM -->
+      <section id="tab-management" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-users-gear" style="color: var(--gold);"></i> Yönetim & Denetim Kurulu</h2>
+            <p>Kurucu üyeler, Yönetim Kurulu ve Denetim Kurulu üyelerinin görev ve isimlerini güncelleyin.</p>
+          </div>
+          <button class="btn-create" onclick="openManagementModal()"><i class="fas fa-plus"></i> Yeni Üye Ekle</button>
+        </div>
+        <div class="data-table-card">
+          <table class="cms-table">
+            <thead><tr><th>Kurul</th><th>Görevi</th><th>Adı Soyadı</th><th>Sıra</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <tbody id="mgmtTableBody"><tr><td colspan="5" style="text-align:center;">Yükleniyor...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- BELGELER -->
+      <section id="tab-documents" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-file-pdf" style="color: var(--gold);"></i> Resmi Belgeler & Tüzük</h2>
+            <p>Sitede yer alan Güncel Tüzük ve Resmi Üyelik Kayıt Formu dosyalarını güncelleyin.</p>
+          </div>
+          <button class="btn-create" onclick="openDocModal()"><i class="fas fa-upload"></i> Yeni Belge Ekle</button>
+        </div>
+        <div class="data-table-card">
+          <table class="cms-table">
+            <thead><tr><th>Belge Başlığı</th><th>Sayfa</th><th>Dosya Bağlantısı</th><th>Açıklama</th><th>Sıra</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <tbody id="docsTableBody"><tr><td colspan="6" style="text-align:center;">Yükleniyor...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- AYARLAR -->
+      <section id="tab-settings" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-building-columns" style="color: var(--gold);"></i> Bağış, İletişim ve Künye Bilgileri</h2>
+            <p>Sitede yer alan banka IBAN bilgileri, telefon, adres, e-posta ve resmi DERBİS künye kayıtlarını güncelleyin.</p>
+          </div>
+          <button class="btn-create" id="btnSaveSettings" onclick="saveSettingsForm()"><i class="fas fa-save"></i> Değişiklikleri Kaydet</button>
+        </div>
+        <div class="data-table-card" style="padding: 2rem;">
+          <form id="settingsForm" onsubmit="return false;">
+            <h3 class="set-h3"><i class="fas fa-hand-holding-dollar" style="color:var(--gold);"></i> Banka ve Bağış Bilgileri</h3>
+            <div class="form-grid-2">
+              <div class="form-group"><label>Banka Adı</label><input type="text" id="set_bank_name" class="form-control" placeholder="Türkiye İş Bankası"></div>
+              <div class="form-group"><label>IBAN Numarası</label><input type="text" id="set_iban" class="form-control" placeholder="TR97 0006 4000..."></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group"><label>Hesap Sahibi (Alıcı Adı)</label><input type="text" id="set_iban_receiver" class="form-control"></div>
+              <div class="form-group"><label>Bağış Açıklama Notu</label><input type="text" id="set_iban_note" class="form-control" placeholder="bağış"></div>
+            </div>
+            <h3 class="set-h3"><i class="fas fa-address-book" style="color:var(--gold);"></i> İletişim Bilgileri</h3>
+            <div class="form-grid-2">
+              <div class="form-group"><label>Dernek Telefonu</label><input type="text" id="set_phone" class="form-control" placeholder="0-505-825 10 21"></div>
+              <div class="form-group"><label>Resmi E-Posta</label><input type="text" id="set_email" class="form-control" placeholder="bilgi@1982havacilar.org.tr"></div>
+            </div>
+            <div class="form-group"><label>Dernek Merkezi Adresi</label><textarea id="set_address" class="form-control" rows="2"></textarea></div>
+            <h3 class="set-h3"><i class="fas fa-id-card" style="color:var(--gold);"></i> Kurumsal Künye (Resmi Numaralar)</h3>
+            <div class="form-grid-2">
+              <div class="form-group"><label>DERBİS Kütük No</label><input type="text" id="set_derbis_no" class="form-control"></div>
+              <div class="form-group"><label>Tescil No</label><input type="text" id="set_tescil_no" class="form-control"></div>
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group"><label>Vergi Numarası</label><input type="text" id="set_vergi_no" class="form-control"></div>
+              <div class="form-group"><label>Mersis Numarası</label><input type="text" id="set_mersis_no" class="form-control"></div>
+            </div>
+          </form>
+        </div>
+
+        <div class="settings-card">
+          <h3 class="set-h3" style="margin-top:0;"><i class="fas fa-key" style="color:var(--gold);"></i> Yönetici Şifresini Değiştir</h3>
+          <div class="form-grid-3">
+            <div class="form-group"><label>Mevcut Şifre</label><input type="password" id="pwOld" class="form-control" autocomplete="current-password"></div>
+            <div class="form-group"><label>Yeni Şifre (en az 8 karakter)</label><input type="password" id="pwNew" class="form-control" autocomplete="new-password"></div>
+            <div class="form-group"><label>Yeni Şifre (tekrar)</label><input type="password" id="pwNew2" class="form-control" autocomplete="new-password"></div>
+          </div>
+          <button type="button" class="btn-save" id="btnChangePw" onclick="changePassword()"><i class="fas fa-key"></i> Şifreyi Değiştir</button>
+        </div>
+
+        <div class="settings-card">
+          <h3 class="set-h3" style="margin-top:0;"><i class="fas fa-table" style="color:var(--gold);"></i> Veri Kaynağı</h3>
+          <p style="font-size:0.88rem;color:#334155;line-height:1.6;">Panelde yaptığınız her değişiklik Google E-Tablo'ya kaydedilir ve sitede birkaç dakika içinde görünür. E-Tablo'ya doğrudan da bakabilirsiniz; Google E-Tablo kendi sürüm geçmişini tuttuğu için (Dosya &gt; Sürüm geçmişi) yanlışlıkla silinen bir kaydı oradan geri alabilirsiniz.</p>
+          <p style="margin-top:0.8rem;"><a id="sheetLink" href="#" target="_blank" class="btn-act" style="text-decoration:none;"><i class="fas fa-up-right-from-square"></i> E-Tablo'yu Aç</a></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SİLME ONAY MODALI -->
+  <div class="modal-overlay" id="modalConfirmDelete" style="z-index: 20000;">
+    <div class="modal-card" style="max-width: 460px; padding: 1.8rem;">
+      <div class="modal-header" style="margin-bottom: 1rem;">
+        <h3 style="color: #dc2626;"><i class="fas fa-triangle-exclamation"></i> Kaydı Sil</h3>
+        <button class="modal-close" onclick="closeModal('modalConfirmDelete')">&times;</button>
+      </div>
+      <p style="font-size: 0.95rem; color: #334155; line-height: 1.5; margin-bottom: 0.8rem;">
+        <strong id="confirmDeleteLabel" style="color: var(--navy);"></strong> kaydını kalıcı olarak silmek istediğinize emin misiniz?
+      </p>
+      <p style="font-size: 0.82rem; color: var(--muted);" id="confirmDeleteHint">Bu işlem hem yönetim panelinden hem de canlı web sitesinden bu içeriği kaldıracaktır. Sadece gizlemek istiyorsanız kaydı düzenleyip durumunu "Taslak" yapabilirsiniz.</p>
+      <div class="modal-footer" style="margin-top: 1.5rem;">
+        <button type="button" class="btn-cancel" onclick="closeModal('modalConfirmDelete')">Vazgeç</button>
+        <button type="button" class="btn-danger-solid" id="btnConfirmDelete" onclick="executeConfirmedDelete()"><i class="fas fa-trash"></i> Evet, Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DUYURU MODALI -->
+  <div class="modal-overlay" id="modalNews">
+    <div class="modal-card">
+      <div class="modal-header"><h3 id="newsModalTitle"><i class="fas fa-bullhorn"></i> Duyuru Düzenle</h3><button class="modal-close" onclick="closeModal('modalNews')">&times;</button></div>
+      <input type="hidden" id="newsId">
+      <div class="form-group"><label>Duyuru Başlığı *</label><input type="text" id="newsTitle" class="form-control" placeholder="Duyuru başlığını yazınız..."></div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Kategori / Rozet</label><input type="text" id="newsCategory" class="form-control" placeholder="Genel Kurul, Taziye, Önemli..."></div>
+        <div class="form-group"><label>Duyuru Tarihi</label><input type="date" id="newsDate" class="form-control"></div>
+        <div class="form-group"><label>Ana Sayfada Göster</label><select id="newsShowHome" class="form-control"><option value="Evet">Evet</option><option value="Hayır">Hayır</option></select></div>
+      </div>
+      <div class="form-group"><label>Duyuru Metni / İçeriği</label><div id="newsQuill" style="height: 180px; background: white;"></div></div>
+      <div class="form-group"><label>Kapak Görseli (bilgisayarından seç)</label><input type="hidden" id="newsCover"><input type="file" id="newsCoverFile" class="form-control" accept="image/*" onchange="renderNewsImagePreview()"></div>
+      <div class="form-group"><label>Fotoğraflar (birden fazla seçebilirsiniz)</label><input type="file" id="newsImageFiles" class="form-control" accept="image/*" multiple onchange="renderNewsImagePreview()"><small style="color:#64748b">Fotoğraflar otomatik küçültülüp hızlıca yüklenir. Altın çerçeveli olan kapak görselidir.</small></div>
+      <div id="newsImagePreview" style="display:flex;gap:8px;overflow-x:auto;padding:6px 0;max-height:115px;"></div>
+      <input type="hidden" id="newsGalleryUrls" value="[]">
+      <div class="form-grid-2">
+        <div class="form-group"><label>Yayın Durumu</label><select id="newsStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak (sitede görünmez)</option></select></div>
+        <div class="form-group"><label>Sıra (küçük sayı önce görünür)</label><input type="number" id="newsOrder" class="form-control" value="10"></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalNews')">İptal</button><button type="button" class="btn-save" id="btnSaveNews" onclick="saveNewsRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
+    </div>
+  </div>
+
+  <!-- FAALİYET MODALI -->
+  <div class="modal-overlay" id="modalActivity">
+    <div class="modal-card">
+      <div class="modal-header"><h3 id="actModalTitle"><i class="fas fa-award"></i> Faaliyet Düzenle</h3><button class="modal-close" onclick="closeModal('modalActivity')">&times;</button></div>
+      <input type="hidden" id="actId">
+      <div class="info-box blue" id="actStaticNotice" style="display:none;"><i class="fas fa-circle-info"></i> Bu kayıt sitede zaten görünen bir fotoğraftır. Burada yaptığınız değişiklikler sitede <strong>aynı yerde</strong> görünür. İlk fotoğraf, sitedeki fotoğrafın yerine geçer; eklediğiniz diğer fotoğraflar hemen yanına eklenir.</div>
+      <div class="form-group"><label id="actTitleLabel">Faaliyet Başlığı *</label><input type="text" id="actTitle" class="form-control" placeholder="Örn: 2025 Yılı TEV Eğitim Bursları..."></div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Bölüm (Sitedeki yeri)</label><select id="actCategory" class="form-control"></select></div>
+        <div class="form-group" id="actDateGroup"><label>Faaliyet Tarihi / Yılı</label><input type="text" id="actDate" class="form-control" placeholder="Örn: 2024-2025 veya 25.10.2024"></div>
+        <div class="form-group"><label>Yayın Durumu</label><select id="actStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak (sitede görünmez)</option></select></div>
+      </div>
+      <div class="form-group"><label id="actSummaryLabel">Kısa Özet (Fotoğrafın altında görünen yazı)</label><textarea id="actSummary" class="form-control" rows="2" placeholder="Faaliyetin kısa tanıtımı..."></textarea></div>
+      <div class="form-group" id="actNoteGroup" style="display:none;"><label>Alt Not (yazının altında küçük gri satır, isteğe bağlı)</label><input type="text" id="actNote" class="form-control" placeholder="Örn: Not: ... dernek üyemizdir."></div>
+      <div class="form-group"><label id="actContentLabel">Detaylı Açıklama</label><div id="actQuill" style="height: 160px; background: white;"></div></div>
+      <div class="form-group"><label>Fotoğraflar</label><input type="file" id="actPhotoFiles" class="form-control" accept="image/*" multiple onchange="renderActivityPhotoPreview()"><textarea id="actPhotos" style="display:none"></textarea><small style="color:#64748b">Fotoğraflar otomatik küçültülüp Drive'a yüklenir. Kayıtlı bir fotoğrafı öne almak için üzerine tıklayın; kaldırmak için × düğmesine basın.</small><div id="actPhotoPreview" style="display:flex;gap:8px;overflow-x:auto;padding:6px 0;max-height:115px"></div></div>
+      <div class="form-grid-2">
+        <div class="form-group"><label>YouTube Video Bağlantısı (isteğe bağlı)</label><input type="text" id="actVideo" class="form-control" placeholder="https://www.youtube.com/watch?v=..."></div>
+        <div class="form-group"><label>Sıra (panelde listeleme sırası)</label><input type="number" id="actOrder" class="form-control" value="10"></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalActivity')">İptal</button><button type="button" class="btn-save" id="btnSaveActivity" onclick="saveActivityRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
+    </div>
+  </div>
+
+  <!-- FAALİYET BÖLÜM BAŞLIĞI MODALI -->
+  <div class="modal-overlay" id="modalActCategory">
+    <div class="modal-card" style="max-width:640px;">
+      <div class="modal-header"><h3><i class="fas fa-heading"></i> Bölüm Başlığını Düzenle</h3><button class="modal-close" onclick="closeModal('modalActCategory')">&times;</button></div>
+      <input type="hidden" id="catKey">
+      <div class="info-box blue"><i class="fas fa-circle-info"></i> Sitedeki “<span id="catNoText"></span>” numaralı bölümün başlığı ve altındaki açıklama yazısı. (Sitenin yeni sürümü yayına alındığında çalışır.)</div>
+      <div class="form-group"><label>Bölüm Başlığı *</label><input type="text" id="catTitle" class="form-control"></div>
+      <div class="form-group"><label>Açıklama</label><textarea id="catDesc" class="form-control" rows="4"></textarea></div>
+      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalActCategory')">İptal</button><button type="button" class="btn-save" id="btnSaveCat" onclick="saveActCategory()"><i class="fas fa-check"></i> Kaydet</button></div>
+    </div>
+  </div>
+
+  <!-- VEFAT MODALI -->
+  <div class="modal-overlay" id="modalDeparted">
+    <div class="modal-card">
+      <div class="modal-header"><h3 id="depModalTitle"><i class="fas fa-star-and-crescent"></i> Vefat Kaydı Düzenle</h3><button class="modal-close" onclick="closeModal('modalDeparted')">&times;</button></div>
+      <input type="hidden" id="depId">
+      <div class="form-grid-3">
+        <div class="form-group"><label>Sıra No</label><input type="number" id="depNo" class="form-control"></div>
+        <div class="form-group"><label>Sınıf / Rütbe</label><input type="text" id="depRank" class="form-control" placeholder="Örn: Hv.P.Asb.Kd.Bçvş."></div>
+        <div class="form-group"><label>Sicil Numarası</label><input type="text" id="depSicil" class="form-control" placeholder="Örn: 1982-L-48"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group"><label>Adı *</label><input type="text" id="depName" class="form-control"></div>
+        <div class="form-group"><label>Soyadı *</label><input type="text" id="depSurname" class="form-control"></div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Ayrılış Tarihi</label><input type="text" id="depLeft" class="form-control" placeholder="GG.AA.YYYY"></div>
+        <div class="form-group"><label>Vefat Tarihi</label><input type="text" id="depDied" class="form-control" placeholder="GG.AA.YYYY"></div>
+        <div class="form-group"><label>Şehit Mi?</label><select id="depSehit" class="form-control"><option value="Hayır">Hayır</option><option value="Evet">Evet (Şehit)</option></select></div>
+      </div>
+      <div class="form-group"><label>Defin Yeri / Mezarlık</label><input type="text" id="depBurial" class="form-control" placeholder="Örn: Asri Mezarlık Eskişehir"></div>
+      <div class="form-group"><label>Özel Not / Anma</label><input type="text" id="depNote" class="form-control" placeholder="Varsa özel not..."></div>
+      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalDeparted')">İptal</button><button type="button" class="btn-save" id="btnSaveDeparted" onclick="saveDepartedRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
+    </div>
+  </div>
+
+  <!-- YÖNETİM MODALI -->
+  <div class="modal-overlay" id="modalManagement">
+    <div class="modal-card">
+      <div class="modal-header"><h3 id="mgmtModalTitle"><i class="fas fa-user-tie"></i> Kurul Üyesi Düzenle</h3><button class="modal-close" onclick="closeModal('modalManagement')">&times;</button></div>
+      <input type="hidden" id="mgmtId">
+      <div class="form-grid-2">
+        <div class="form-group"><label>Kurul Türü</label><select id="mgmtBoardType" class="form-control"><option value="Yönetim Kurulu">Yönetim Kurulu (Asil)</option><option value="Denetim Kurulu">Denetim Kurulu</option><option value="Kurucu Üyeler">Kurucu Üyeler</option></select></div>
+        <div class="form-group"><label>Görevi</label><input type="text" id="mgmtRole" class="form-control" placeholder="Başkan, Sayman..."></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group"><label>Adı Soyadı *</label><input type="text" id="mgmtName" class="form-control"></div>
+        <div class="form-group"><label>Gösterim Sırası</label><input type="number" id="mgmtOrder" class="form-control" value="10"></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalManagement')">İptal</button><button type="button" class="btn-save" id="btnSaveManagement" onclick="saveManagementRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
+    </div>
+  </div>
+
+  <!-- BELGE MODALI -->
+  <div class="modal-overlay" id="modalDocument">
+    <div class="modal-card">
+      <div class="modal-header"><h3 id="docModalTitle"><i class="fas fa-file-pdf"></i> Belge Düzenle</h3><button class="modal-close" onclick="closeModal('modalDocument')">&times;</button></div>
+      <input type="hidden" id="docId">
+      <div class="form-group"><label>Belge Başlığı *</label><input type="text" id="docTitle" class="form-control" placeholder="Örn: Güncel Tüzük Dosyası"></div>
+      <div class="form-grid-2">
+        <div class="form-group"><label>Görüntüleneceği Sayfa</label><select id="docCategory" class="form-control"><option value="tuzuk">Tüzük Sayfası</option><option value="uyelik">Üyelik Sayfası</option><option value="diger">Diğer Resmi Belgeler</option></select></div>
+        <div class="form-group"><label>Sıra</label><input type="number" id="docOrder" class="form-control" value="10"></div>
+      </div>
+      <div class="form-group"><label>Dosya Bağlantısı</label><input type="text" id="docUrl" class="form-control" placeholder="/belgeler/...pdf veya https://..."></div>
+      <div class="form-group"><label>…ya da yeni PDF yükleyin</label><input type="file" id="docFile" class="form-control" accept="application/pdf"><small style="color:#64748b">Dosya seçerseniz Kaydet'e bastığınızda Drive'a yüklenir ve bağlantı otomatik yazılır.</small></div>
+      <div class="form-group"><label>Belge Açıklaması</label><textarea id="docDescription" class="form-control" rows="2"></textarea></div>
+      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalDocument')">İptal</button><button type="button" class="btn-save" id="btnSaveDocument" onclick="saveDocumentRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
+    </div>
+  </div>
+
+  <div class="toast-box" id="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
+  <script>
+    var SESSION_KEY = "havacilar_adm_token";
+    var currentToken = "";
+    try { currentToken = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+    var fullData = { news: [], activities: [], activityCategories: [], departed: [], management: [], documents: [], settings: [] };
+    var renderedLists = { news: [], activities: [], departed: [], management: [], documents: [] };
+    var pendingDelete = null;
+    var isSavingRecord = false;
+    var newsQuillEditor = null;
+    var actQuillEditor = null;
+    var activityFilter = "";
+    var ACT_CATEGORIES = [
+      { key: "egitim", no: "01", name: "Eğitime Destek" },
+      { key: "afet", no: "02", name: "Afet ve Yangın Dayanışması" },
+      { key: "yardim", no: "03", name: "Nakdi ve Ayni Yardımlar" },
+      { key: "dayanisma", no: "04", name: "Acı Tatlı Günlerde Yanınızdayız" },
+      { key: "mutlu", no: "05", name: "Mutlu Günlerde Birlikteyiz" },
+      { key: "kamplar", no: "06", name: "Grup Kampları ve Buluşmalar" }
+    ];
+    var TABLE_KEY_MAP = {
+      "Duyurular": "news", "Faaliyetler": "activities", "Vefat_Edenler": "departed",
+      "Yonetim_Kurulu": "management", "Belgeler": "documents", "Genel_Bilgiler": "settings"
+    };
+
+    // ---------------------------------------------------------------
+    // Sunucu çağrısı (oturum kontrolü dahil)
+    // ---------------------------------------------------------------
+    function callServer(fnName, args, onSuccess, onFail) {
+      var runner = google.script.run
+        .withSuccessHandler(function(resStr) {
+          var res;
+          try { res = JSON.parse(resStr); } catch (e) { res = { status: "error", message: "Sunucudan geçersiz yanıt geldi." }; }
+          if (res.status === "auth") {
+            showToast(res.message || "Oturum süresi doldu.", "error");
+            forceLogout(res.message);
+            if (onFail) onFail(res);
+            return;
+          }
+          if (res.status === "success") { if (onSuccess) onSuccess(res); }
+          else { showToast("Hata: " + (res.message || "Bilinmeyen hata"), "error"); if (onFail) onFail(res); }
+        })
+        .withFailureHandler(function(err) {
+          showToast("Bağlantı hatası: " + (err && err.message ? err.message : err), "error");
+          if (onFail) onFail({ status: "error", message: String(err) });
+        });
+      runner[fnName].apply(runner, args);
+    }
+
+    function setButtonBusy(btnId, busy, idleHtml, busyText) {
+      var btn = document.getElementById(btnId);
+      if (!btn) return;
+      if (!btn.getAttribute("data-idle")) btn.setAttribute("data-idle", btn.innerHTML);
+      btn.disabled = !!busy;
+      btn.innerHTML = busy ? '<i class="fas fa-spinner fa-spin"></i> ' + (busyText || "Kaydediliyor...") : (idleHtml || btn.getAttribute("data-idle"));
+    }
+
+    function parseList(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val.filter(Boolean);
+      var str = String(val).trim();
+      if (!str) return [];
+      if (str.charAt(0) === "[") { try { var p = JSON.parse(str); if (Array.isArray(p)) return p.map(String).filter(Boolean); } catch (e) {} }
+      return str.split(/[\n,]+/).map(function(u) { return u.trim(); }).filter(Boolean);
+    }
+
+    function isPublished(val) {
+      var s = String(val || "").trim().toLocaleLowerCase("tr-TR");
+      return !(s === "taslak" || s === "draft" || s === "pasif" || s === "gizli" || s === "hayır" || s === "hayir");
+    }
+
+    function compressImageForUpload(file) {
+      return new Promise(function(resolve) {
+        if (!file) { resolve(null); return; }
+        if (file.size < 280000 || file.type === "image/gif" || file.type === "image/svg+xml" || file.type === "application/pdf") {
+          var r = new FileReader();
+          r.onload = function() { resolve({ name: file.name, type: file.type, data: r.result }); };
+          r.onerror = function() { resolve(null); };
+          r.readAsDataURL(file);
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          var img = new Image();
+          img.onload = function() {
+            var maxDim = 1600, w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; } else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve({ name: file.name.replace(/\.[^.]+$/, "") + ".jpg", type: "image/jpeg", data: canvas.toDataURL("image/jpeg", 0.84) });
+          };
+          img.onerror = function() { resolve({ name: file.name, type: file.type, data: ev.target.result }); };
+          img.src = ev.target.result;
+        };
+        reader.onerror = function() { resolve(null); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /** Dosyaları sıkıştırıp Drive'a yükler; urls dizisini döndürür. */
+    function uploadFiles(files, onDone, onFail) {
+      if (!files.length) { onDone([]); return; }
+      showToast("Dosyalar hazırlanıp Drive'a yükleniyor...", "info");
+      Promise.all(files.map(compressImageForUpload)).then(function(objs) {
+        objs = objs.filter(Boolean);
+        callServer("uploadAdminFiles", [objs, currentToken], function(res) {
+          if (res.warnings && res.warnings.length) showToast("Bazı dosyalar yüklenemedi: " + res.warnings.join(", "), "error");
+          onDone(res.urls || []);
+        }, onFail);
+      });
+    }
+
+    // ---------------------------------------------------------------
+    // Giriş / çıkış
+    // ---------------------------------------------------------------
+    function checkSession() {
+      if (currentToken) {
+        document.getElementById("loginScreen").style.display = "none";
+        document.getElementById("mainApp").style.display = "flex";
+        initQuill();
+        loadAllAdminData();
+      } else {
+        document.getElementById("loginScreen").style.display = "flex";
+        document.getElementById("mainApp").style.display = "none";
+      }
+    }
+    function doLogin() {
+      var pass = document.getElementById("inputPass").value;
+      var errEl = document.getElementById("loginErrText");
+      if (!pass) { errEl.textContent = "Lütfen şifrenizi giriniz."; errEl.style.display = "block"; return; }
+      errEl.style.display = "none";
+      setButtonBusy("btnLogin", true, null, "Giriş Yapılıyor...");
+      google.script.run
+        .withSuccessHandler(function(resStr) {
+          setButtonBusy("btnLogin", false);
+          var res = JSON.parse(resStr);
+          if (res.status === "success" && res.token) {
+            currentToken = res.token;
+            try { sessionStorage.setItem(SESSION_KEY, res.token); } catch (e) {}
+            document.getElementById("inputPass").value = "";
+            checkSession();
+          } else {
+            errEl.textContent = res.message || "Hatalı şifre!";
+            errEl.style.display = "block";
+          }
+        })
+        .withFailureHandler(function(err) {
+          setButtonBusy("btnLogin", false);
+          errEl.textContent = "Bağlantı hatası: " + err;
+          errEl.style.display = "block";
+        })
+        .adminLogin(pass);
+    }
+    function forceLogout(msg) {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      currentToken = "";
+      document.querySelectorAll(".modal-overlay").forEach(function(m) { m.style.display = "none"; });
+      isSavingRecord = false;
+      checkSession();
+      if (msg) { var errEl = document.getElementById("loginErrText"); errEl.textContent = msg; errEl.style.display = "block"; }
+    }
+    function doLogout() {
+      var t = currentToken;
+      forceLogout();
+      try { google.script.run.adminLogout(t); } catch (e) {}
+    }
+    function initQuill() {
+      if (typeof Quill === "undefined") return; // editör yüklenemezse sade metin kutusu kullanılır
+      try {
+        if (!newsQuillEditor) newsQuillEditor = new Quill("#newsQuill", { theme: "snow", placeholder: "Duyuru metnini yazınız..." });
+        if (!actQuillEditor) actQuillEditor = new Quill("#actQuill", { theme: "snow", placeholder: "Açıklama yazınız..." });
+      } catch (e) { console.warn(e); }
+    }
+    function getEditorHtml(editor, fallbackId) {
+      if (editor) { var html = editor.root.innerHTML; return (html === "<p><br></p>") ? "" : html; }
+      var el = document.getElementById(fallbackId); return el ? el.innerText : "";
+    }
+    function setEditorHtml(editor, fallbackId, html) {
+      if (editor) { editor.root.innerHTML = html || ""; return; }
+      var el = document.getElementById(fallbackId);
+      if (el) { el.contentEditable = "true"; el.style.border = "1.5px solid #e2e8f0"; el.style.padding = "0.6rem"; el.style.overflowY = "auto"; el.innerHTML = html || ""; }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-pane").forEach(function(p) { p.style.display = "none"; });
+      document.querySelectorAll(".nav-item").forEach(function(i) { i.classList.toggle("active", i.getAttribute("data-tab") === tabId); });
+      var pane = document.getElementById("tab-" + tabId);
+      if (pane) pane.style.display = "block";
+    }
+
+    function loadAllAdminData() {
+      showToast("Veriler yükleniyor...", "info");
+      callServer("getAdminFullData", [currentToken], function(res) {
+        fullData = res.data;
+        if (res.spreadsheetUrl) document.getElementById("sheetLink").href = res.spreadsheetUrl;
+        renderAllTables();
+        populateSettingsForm();
+        showToast("Veriler hazır! ✓", "success");
+      });
+    }
+    function renderTableByKey(tableName) {
+      var key = TABLE_KEY_MAP[tableName];
+      if (key === "news") filterNews();
+      else if (key === "activities") { renderCategoryGrid(); filterActivities(); }
+      else if (key === "departed") filterDeparted();
+      else if (key === "management") renderMgmtTable(fullData.management);
+      else if (key === "documents") renderDocsTable(fullData.documents);
+      else if (key === "settings") populateSettingsForm();
+    }
+    function renderAllTables() {
+      fillCategorySelect();
+      filterNews();
+      renderCategoryGrid();
+      filterActivities();
+      filterDeparted();
+      renderMgmtTable(fullData.management);
+      renderDocsTable(fullData.documents);
+    }
+    function normalizeActivityCategory(category) {
+      var value = String(category || "").trim();
+      var map = {
+        "Afet Dayanışması": "Afet ve Yangın Dayanışması",
+        "Medikal & Ayni Yardım": "Nakdi ve Ayni Yardımlar",
+        "Şehitlerimizi Anma / Lokma": "Acı Tatlı Günlerde Yanınızdayız",
+        "Devre Buluşmaları": "Grup Kampları ve Buluşmalar",
+        "Genel Faaliyet": "Mutlu Günlerde Birlikteyiz"
+      };
+      value = map[value] || value;
+      var m = value.match(/^0?(\d)\s*·\s*(.+)$/);
+      if (m) value = m[2];
+      return value;
+    }
+    function categoryIndex(name) {
+      var n = normalizeActivityCategory(name);
+      for (var i = 0; i < ACT_CATEGORIES.length; i++) if (ACT_CATEGORIES[i].name === n) return i;
+      return 99;
+    }
+    function categoryInfo(key) {
+      var base = ACT_CATEGORIES.filter(function(c) { return c.key === key; })[0] || {};
+      var row = (fullData.activityCategories || []).filter(function(r) { return String(r["Anahtar"]) === key; })[0];
+      return { key: key, no: base.no, name: base.name, title: row ? (row["Başlık"] || base.name) : base.name, description: row ? (row["Açıklama"] || "") : "", hasRow: !!row };
+    }
+
+    // ---------------------------------------------------------------
+    // DUYURULAR
+    // ---------------------------------------------------------------
+    function renderNewsTable(items) {
+      renderedLists.news = items || [];
+      var tbody = document.getElementById("newsTableBody");
+      if (!renderedLists.news.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>'; return; }
+      tbody.innerHTML = renderedLists.news.map(function(item, idx) {
+        var badge = isPublished(item["Durum"]) ? '<span class="badge badge-pub">Yayında</span>' : '<span class="badge badge-draft">Taslak</span>';
+        var hLow = String(item["Ana Sayfada Göster"] || "").trim().toLowerCase();
+        var homeBadge = (hLow !== "hayır" && hLow !== "hayir") ? '<span style="color:#16a34a; font-weight:700;"><i class="fas fa-check"></i> Evet</span>' : '<span style="color:var(--muted);">Hayır</span>';
+        return '<tr>' +
+          '<td><strong>' + escapeHtml(item["Başlık"]) + '</strong></td>' +
+          '<td>' + escapeHtml(item["Kategori"] || "-") + '</td>' +
+          '<td>' + escapeHtml(item["Tarih_display"] || item["Tarih"] || "-") + '</td>' +
+          '<td>' + homeBadge + '</td>' +
+          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td>' + badge + '</td>' +
+          '<td style="text-align: right;"><div class="action-btns">' +
+            '<button type="button" class="btn-act" onclick="editNews(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
+            '<button type="button" class="btn-act danger" onclick="deleteNewsItem(' + idx + ')"><i class="fas fa-trash"></i> Sil</button>' +
+          '</div></td></tr>';
+      }).join("");
+    }
+    function openNewsModal() {
+      document.getElementById("newsId").value = "";
+      document.getElementById("newsModalTitle").innerHTML = '<i class="fas fa-plus-circle"></i> Yeni Duyuru Ekle';
+      document.getElementById("newsTitle").value = "";
+      document.getElementById("newsCategory").value = "Genel Duyuru";
+      document.getElementById("newsDate").valueAsDate = new Date();
+      document.getElementById("newsShowHome").value = "Evet";
+      document.getElementById("newsCover").value = "";
+      document.getElementById("newsCoverFile").value = "";
+      document.getElementById("newsImageFiles").value = "";
+      document.getElementById("newsGalleryUrls").value = "[]";
+      document.getElementById("newsOrder").value = 10;
+      renderNewsImagePreview();
+      document.getElementById("newsStatus").value = "Yayınlandı";
+      setButtonBusy("btnSaveNews", false);
+      setEditorHtml(newsQuillEditor, "newsQuill", "");
+      document.getElementById("modalNews").style.display = "flex";
+    }
+    function editNews(idx) {
+      var item = renderedLists.news[idx];
+      if (!item) return;
+      document.getElementById("newsId").value = item["ID"];
+      document.getElementById("newsModalTitle").innerHTML = '<i class="fas fa-edit"></i> Duyuruyu Düzenle';
+      document.getElementById("newsTitle").value = item["Başlık"] || "";
+      document.getElementById("newsCategory").value = item["Kategori"] || "";
+      var d = String(item["Tarih"] || "");
+      var m = d.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+      if (m) d = m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+      document.getElementById("newsDate").value = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+      var rawHome = String(item["Ana Sayfada Göster"] || "").trim().toLowerCase();
+      document.getElementById("newsShowHome").value = (rawHome === "hayır" || rawHome === "hayir") ? "Hayır" : "Evet";
+      document.getElementById("newsCover").value = item["Kapak Görseli"] || "";
+      document.getElementById("newsCoverFile").value = "";
+      document.getElementById("newsGalleryUrls").value = JSON.stringify(parseList(item["Görseller"]));
+      document.getElementById("newsImageFiles").value = "";
+      document.getElementById("newsOrder").value = parseInt(item["Sıra"], 10) || 10;
+      renderNewsImagePreview();
+      document.getElementById("newsStatus").value = isPublished(item["Durum"]) ? "Yayınlandı" : "Taslak";
+      setButtonBusy("btnSaveNews", false);
+      setEditorHtml(newsQuillEditor, "newsQuill", item["İçerik"] || "");
+      document.getElementById("modalNews").style.display = "flex";
+    }
+    function removeNewsCover() { document.getElementById("newsCover").value = ""; renderNewsImagePreview(); }
+    function removeNewsGalleryImg(idx) {
+      var urls = parseList(document.getElementById("newsGalleryUrls").value);
+      urls.splice(idx, 1);
+      document.getElementById("newsGalleryUrls").value = JSON.stringify(urls);
+      renderNewsImagePreview();
+    }
+    function appendLocalPreviews(box, files, gold) {
+      Array.prototype.forEach.call(files || [], function(file) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          var img = document.createElement("img");
+          img.src = e.target.result;
+          img.title = "Kaydet'e basınca yüklenecek";
+          img.style.cssText = "width:86px;height:86px;object-fit:cover;border-radius:8px;flex:0 0 auto;opacity:0.85;" + (gold ? "border:2px solid #c9a84c;" : "border:2px dashed #94a3b8;");
+          box.appendChild(img);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    function renderNewsImagePreview() {
+      var box = document.getElementById("newsImagePreview"); if (!box) return;
+      var urls = parseList(document.getElementById("newsGalleryUrls").value);
+      var cover = document.getElementById("newsCover").value.trim();
+      var html = "";
+      if (cover) html += '<div class="preview-thumb-wrap"><img src="' + escapeHtml(cover) + '" style="border:2px solid #c9a84c;"><button type="button" class="preview-thumb-remove" onclick="removeNewsCover()" title="Kapağı Kaldır">&times;</button></div>';
+      urls.forEach(function(url, i) {
+        html += '<div class="preview-thumb-wrap"><img src="' + escapeHtml(url) + '"><button type="button" class="preview-thumb-remove" onclick="removeNewsGalleryImg(' + i + ')" title="Görseli Kaldır">&times;</button></div>';
+      });
+      box.innerHTML = html;
+      appendLocalPreviews(box, document.getElementById("newsCoverFile").files, true);
+      appendLocalPreviews(box, document.getElementById("newsImageFiles").files, false);
+    }
+    function saveNewsRecord() {
+      if (isSavingRecord) return;
+      var title = document.getElementById("newsTitle").value.trim();
+      if (!title) { showToast("Lütfen duyuru başlığını giriniz.", "error"); return; }
+      isSavingRecord = true;
+      setButtonBusy("btnSaveNews", true);
+      var galleryFiles = Array.prototype.slice.call(document.getElementById("newsImageFiles").files || []);
+      var coverFile = document.getElementById("newsCoverFile").files[0] || null;
+      var existingUrls = parseList(document.getElementById("newsGalleryUrls").value);
+      var existingCover = document.getElementById("newsCover").value.trim();
+      var files = (coverFile ? [coverFile] : []).concat(galleryFiles);
+      uploadFiles(files, function(uploaded) {
+        var coverUrl = existingCover;
+        if (coverFile && uploaded.length) coverUrl = uploaded.shift();
+        var payload = {
+          prefix: "duyuru",
+          ID: document.getElementById("newsId").value,
+          "Başlık": title,
+          "Kategori": document.getElementById("newsCategory").value.trim(),
+          "Tarih": document.getElementById("newsDate").value,
+          "Kapak Görseli": coverUrl,
+          "Görseller": JSON.stringify(existingUrls.concat(uploaded)),
+          "İçerik": getEditorHtml(newsQuillEditor, "newsQuill"),
+          "Ana Sayfada Göster": document.getElementById("newsShowHome").value || "Evet",
+          "Sıra": parseInt(document.getElementById("newsOrder").value, 10) || 10,
+          "Durum": document.getElementById("newsStatus").value || "Yayınlandı"
+        };
+        sendSaveRequest("Duyurular", payload, "modalNews", "btnSaveNews");
+      }, function() { isSavingRecord = false; setButtonBusy("btnSaveNews", false); });
+    }
+
+    // ---------------------------------------------------------------
+    // FAALİYETLER
+    // ---------------------------------------------------------------
+    function fillCategorySelect() {
+      var sel = document.getElementById("actCategory");
+      sel.innerHTML = ACT_CATEGORIES.map(function(c) {
+        return '<option value="' + escapeHtml(c.name) + '">' + c.no + ' · ' + escapeHtml(categoryInfo(c.key).title) + '</option>';
+      }).join("");
+    }
+    function renderCategoryGrid() {
+      var grid = document.getElementById("actCategoryGrid");
+      var acts = fullData.activities || [];
+      grid.innerHTML = ACT_CATEGORIES.map(function(c) {
+        var info = categoryInfo(c.key);
+        var items = acts.filter(function(a) { return normalizeActivityCategory(a["Kategori"]) === c.name; });
+        var pub = items.filter(function(a) { return isPublished(a["Durum"]); }).length;
+        return '<div class="cat-card' + (activityFilter === c.name ? ' active' : '') + '" onclick="setActivityFilter(\'' + c.name.replace(/'/g, "\\'") + '\')">' +
+          '<span class="cat-no">' + c.no + '</span>' +
+          '<span class="cat-title">' + escapeHtml(info.title) + '</span>' +
+          '<span class="cat-count">' + items.length + ' kayıt' + (items.length !== pub ? ' (' + (items.length - pub) + ' taslak)' : '') + '</span>' +
+          '<div class="cat-actions">' +
+            '<button type="button" class="btn-act" onclick="event.stopPropagation(); openActivityModal(\'' + c.name.replace(/'/g, "\\'") + '\')"><i class="fas fa-plus"></i> Ekle</button>' +
+            '<button type="button" class="btn-act" onclick="event.stopPropagation(); openCategoryModal(\'' + c.key + '\')"><i class="fas fa-heading"></i> Başlık/Açıklama</button>' +
+          '</div></div>';
+      }).join("");
+      document.getElementById("chipAllActs").classList.toggle("active", !activityFilter);
+    }
+    function setActivityFilter(name) {
+      activityFilter = (activityFilter === name) ? "" : name;
+      renderCategoryGrid();
+      filterActivities();
+    }
+    function filterActivities() {
+      var q = (document.getElementById("searchActs").value || "").toLocaleLowerCase("tr-TR");
+      var filtered = (fullData.activities || []).filter(function(item) {
+        var cat = normalizeActivityCategory(item["Kategori"]);
+        if (activityFilter && cat !== activityFilter) return false;
+        return !q || String(item["Başlık"] || "").toLocaleLowerCase("tr-TR").indexOf(q) !== -1 ||
+          String(item["Özet"] || "").toLocaleLowerCase("tr-TR").indexOf(q) !== -1 ||
+          cat.toLocaleLowerCase("tr-TR").indexOf(q) !== -1;
+      });
+      filtered.sort(function(a, b) {
+        var ca = categoryIndex(a["Kategori"]), cb = categoryIndex(b["Kategori"]);
+        if (ca !== cb) return ca - cb;
+        return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0);
+      });
+      renderActsTable(filtered);
+    }
+    function isStaticAct(item) { return String(item["ID"] || "").indexOf("sabit_") === 0; }
+    function renderActsTable(items) {
+      renderedLists.activities = items || [];
+      var tbody = document.getElementById("actsTableBody");
+      document.getElementById("actStaticInfo").style.display = (fullData.activities || []).some(isStaticAct) ? "block" : "none";
+      if (!renderedLists.activities.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--muted);">' + (activityFilter ? 'Bu bölümde henüz kayıt yok. Yukarıdaki “Ekle” düğmesiyle ekleyebilirsiniz.' : 'Kayıt bulunamadı.') + '</td></tr>';
+        return;
+      }
+      tbody.innerHTML = renderedLists.activities.map(function(item, idx) {
+        var photos = parseList(item["Fotoğraflar"]);
+        var thumb = photos.length ? '<img class="row-thumb" loading="lazy" src="' + escapeHtml(photos[0]) + '" alt="">' : '<div class="row-thumb-empty"><i class="fas fa-align-left"></i></div>';
+        var badge = isPublished(item["Durum"]) ? '<span class="badge badge-pub">Yayında</span>' : '<span class="badge badge-draft">Taslak</span>';
+        var kind = isStaticAct(item) ? '<span class="badge badge-static">Sitedeki mevcut içerik</span>' : '<span class="badge badge-dyn">Panelden eklendi</span>';
+        var ci = categoryIndex(item["Kategori"]);
+        var catLabel = ci < 99 ? ACT_CATEGORIES[ci].no + ' · ' + ACT_CATEGORIES[ci].name : (item["Kategori"] || "-");
+        var sub = item["Özet"] ? '<div style="font-size:0.78rem;color:var(--muted);margin-top:2px;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item["Özet"]) + '</div>' : '';
+        return '<tr>' +
+          '<td>' + thumb + '</td>' +
+          '<td><strong>' + escapeHtml(item["Başlık"] || "(başlıksız)") + '</strong>' + sub + '</td>' +
+          '<td><span class="badge" style="background:#f1f5f9; color:var(--navy);">' + escapeHtml(catLabel) + '</span></td>' +
+          '<td>' + kind + '</td>' +
+          '<td>' + (photos.length ? photos.length : "-") + '</td>' +
+          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td>' + badge + '</td>' +
+          '<td style="text-align: right;"><div class="action-btns">' +
+            '<button type="button" class="btn-act" onclick="editActivity(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
+            '<button type="button" class="btn-act danger" onclick="deleteActItem(' + idx + ')"><i class="fas fa-trash"></i> Sil</button>' +
+          '</div></td></tr>';
+      }).join("");
+    }
+    function setActivityModalMode(isStatic) {
+      document.getElementById("actStaticNotice").style.display = isStatic ? "block" : "none";
+      document.getElementById("actNoteGroup").style.display = isStatic ? "flex" : "none";
+      document.getElementById("actDateGroup").style.display = isStatic ? "none" : "flex";
+      document.getElementById("actTitleLabel").textContent = isStatic ? "Fotoğraf Başlığı (kalın yazı) *" : "Faaliyet Başlığı *";
+      document.getElementById("actSummaryLabel").textContent = isStatic ? "Fotoğrafın altındaki yazı" : "Kısa Özet (Fotoğrafın altında görünen yazı)";
+      document.getElementById("actContentLabel").textContent = isStatic ? "Fotoğraf büyütülünce görünen açıklama" : "Detaylı Açıklama";
+    }
+    function openActivityModal(presetCategory) {
+      document.getElementById("actId").value = "";
+      setActivityModalMode(false);
+      document.getElementById("actModalTitle").innerHTML = '<i class="fas fa-plus-circle"></i> Yeni Faaliyet Ekle';
+      document.getElementById("actTitle").value = "";
+      document.getElementById("actCategory").value = (typeof presetCategory === "string" && presetCategory) ? presetCategory : (activityFilter || ACT_CATEGORIES[0].name);
+      document.getElementById("actDate").value = new Date().getFullYear().toString();
+      document.getElementById("actSummary").value = "";
+      document.getElementById("actNote").value = "";
+      document.getElementById("actPhotos").value = "";
+      document.getElementById("actPhotoFiles").value = "";
+      document.getElementById("actOrder").value = 10;
+      renderActivityPhotoPreview();
+      document.getElementById("actVideo").value = "";
+      document.getElementById("actStatus").value = "Yayınlandı";
+      setButtonBusy("btnSaveActivity", false);
+      setEditorHtml(actQuillEditor, "actQuill", "");
+      document.getElementById("modalActivity").style.display = "flex";
+    }
+    function editActivity(idx) {
+      var item = renderedLists.activities[idx];
+      if (!item) return;
+      var isStatic = isStaticAct(item);
+      setActivityModalMode(isStatic);
+      document.getElementById("actId").value = item["ID"];
+      document.getElementById("actModalTitle").innerHTML = '<i class="fas fa-edit"></i> ' + (isStatic ? 'Sitedeki Fotoğrafı Düzenle' : 'Faaliyeti Düzenle');
+      document.getElementById("actTitle").value = item["Başlık"] || "";
+      var cat = normalizeActivityCategory(item["Kategori"] || "");
+      document.getElementById("actCategory").value = categoryIndex(cat) < 99 ? cat : ACT_CATEGORIES[0].name;
+      document.getElementById("actDate").value = item["Tarih_display"] || item["Tarih"] || "";
+      document.getElementById("actSummary").value = item["Özet"] || "";
+      document.getElementById("actNote").value = item["Alt Not"] || "";
+      document.getElementById("actPhotos").value = parseList(item["Fotoğraflar"]).join("\n");
+      document.getElementById("actPhotoFiles").value = "";
+      document.getElementById("actOrder").value = parseInt(item["Sıra"], 10) || 10;
+      renderActivityPhotoPreview();
+      document.getElementById("actVideo").value = item["Video"] || "";
+      document.getElementById("actStatus").value = isPublished(item["Durum"]) ? "Yayınlandı" : "Taslak";
+      setButtonBusy("btnSaveActivity", false);
+      setEditorHtml(actQuillEditor, "actQuill", item["İçerik"] || "");
+      document.getElementById("modalActivity").style.display = "flex";
+    }
+    function getActSavedPhotos() { return parseList(document.getElementById("actPhotos").value.replace(/\n/g, ",")); }
+    function removeActivitySavedImg(idx) {
+      var saved = getActSavedPhotos(); saved.splice(idx, 1);
+      document.getElementById("actPhotos").value = saved.join("\n");
+      renderActivityPhotoPreview();
+    }
+    function moveActivityImgFirst(idx) {
+      var saved = getActSavedPhotos(); if (idx <= 0) return;
+      var x = saved.splice(idx, 1)[0]; saved.unshift(x);
+      document.getElementById("actPhotos").value = saved.join("\n");
+      renderActivityPhotoPreview();
+    }
+    function renderActivityPhotoPreview() {
+      var box = document.getElementById("actPhotoPreview"); if (!box) return;
+      box.innerHTML = getActSavedPhotos().map(function(url, i) {
+        return '<div class="preview-thumb-wrap"><img src="' + escapeHtml(url) + '" style="cursor:pointer;' + (i === 0 ? 'border:2px solid #c9a84c;' : '') + '" title="' + (i === 0 ? 'İlk fotoğraf' : 'Öne almak için tıklayın') + '" onclick="moveActivityImgFirst(' + i + ')"><button type="button" class="preview-thumb-remove" onclick="removeActivitySavedImg(' + i + ')" title="Fotoğrafı Kaldır">&times;</button></div>';
+      }).join("");
+      appendLocalPreviews(box, document.getElementById("actPhotoFiles").files, false);
+    }
+    function saveActivityRecord() {
+      if (isSavingRecord) return;
+      var title = document.getElementById("actTitle").value.trim();
+      var id = document.getElementById("actId").value;
+      var isStatic = id.indexOf("sabit_") === 0;
+      if (!title) { showToast("Lütfen başlık giriniz.", "error"); return; }
+      var existing = getActSavedPhotos();
+      var files = Array.prototype.slice.call(document.getElementById("actPhotoFiles").files || []);
+      if (isStatic && !existing.length && !files.length) { showToast("Bu kayıt sitedeki bir fotoğraf olduğu için en az bir fotoğraf olmalı. Fotoğrafı kaldırmak istiyorsanız kaydı silin.", "error"); return; }
+      isSavingRecord = true;
+      setButtonBusy("btnSaveActivity", true);
+      uploadFiles(files, function(uploaded) {
+        var payload = {
+          prefix: "faaliyet",
+          ID: id,
+          "Başlık": title,
+          "Kategori": document.getElementById("actCategory").value,
+          "Tarih": isStatic ? "" : document.getElementById("actDate").value.trim(),
+          "Özet": document.getElementById("actSummary").value.trim(),
+          "İçerik": getEditorHtml(actQuillEditor, "actQuill"),
+          "Fotoğraflar": existing.concat(uploaded).join("\n"),
+          "Video": document.getElementById("actVideo").value.trim(),
+          "Sıra": parseInt(document.getElementById("actOrder").value, 10) || 10,
+          "Durum": document.getElementById("actStatus").value || "Yayınlandı",
+          "Alt Not": isStatic ? document.getElementById("actNote").value.trim() : ""
+        };
+        sendSaveRequest("Faaliyetler", payload, "modalActivity", "btnSaveActivity");
+      }, function() { isSavingRecord = false; setButtonBusy("btnSaveActivity", false); });
+    }
+    function openCategoryModal(key) {
+      var info = categoryInfo(key);
+      if (!info.hasRow) { showToast("Bölüm bilgileri henüz oluşmadı. Sayfayı yenileyip tekrar deneyin.", "error"); return; }
+      document.getElementById("catKey").value = key;
+      document.getElementById("catNoText").textContent = info.no;
+      document.getElementById("catTitle").value = info.title;
+      document.getElementById("catDesc").value = info.description;
+      setButtonBusy("btnSaveCat", false);
+      document.getElementById("modalActCategory").style.display = "flex";
+    }
+    function saveActCategory() {
+      if (isSavingRecord) return;
+      var title = document.getElementById("catTitle").value.trim();
+      if (!title) { showToast("Başlık boş olamaz.", "error"); return; }
+      isSavingRecord = true;
+      setButtonBusy("btnSaveCat", true);
+      callServer("saveActivityCategory", [document.getElementById("catKey").value, title, document.getElementById("catDesc").value.trim(), currentToken], function(res) {
+        isSavingRecord = false; setButtonBusy("btnSaveCat", false);
+        fullData.activityCategories = res.updatedRows || fullData.activityCategories;
+        closeModal("modalActCategory");
+        fillCategorySelect(); renderCategoryGrid();
+        showToast("Bölüm güncellendi ✓", "success");
+      }, function() { isSavingRecord = false; setButtonBusy("btnSaveCat", false); });
+    }
+
+    // ---------------------------------------------------------------
+    // VEFAT
+    // ---------------------------------------------------------------
+    function renderDepTable(items) {
+      renderedLists.departed = items || [];
+      document.getElementById("depCountLabel").textContent = "(" + (fullData.departed || []).length + " kayıt)";
+      var tbody = document.getElementById("depTableBody");
+      if (!renderedLists.departed.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>'; return; }
+      tbody.innerHTML = renderedLists.departed.map(function(item, idx) {
+        var isSehit = String(item["Şehit"]).trim() === "Evet";
+        var statusBadge = isSehit ? '<span class="badge badge-sehit"><i class="fas fa-star-and-crescent"></i> ŞEHİT</span>' : '<span style="color:var(--muted); font-size:0.8rem;">Vefat</span>';
+        return '<tr>' +
+          '<td><strong>' + escapeHtml(item["No"] || (idx + 1)) + '</strong></td>' +
+          '<td>' + escapeHtml(item["Rütbe / Sınıf"] || "-") + '</td>' +
+          '<td><strong>' + escapeHtml(item["Adı"]) + " " + escapeHtml(item["Soyadı"]) + '</strong></td>' +
+          '<td><code>' + escapeHtml(item["Sicil No"] || "-") + '</code></td>' +
+          '<td>' + escapeHtml(item["Vefat Tarihi_display"] || item["Vefat Tarihi"] || "-") + '</td>' +
+          '<td>' + escapeHtml(item["Defin Yeri"] || "-") + '</td>' +
+          '<td>' + statusBadge + '</td>' +
+          '<td style="text-align: right;"><div class="action-btns">' +
+            '<button type="button" class="btn-act" onclick="editDeparted(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
+            '<button type="button" class="btn-act danger" onclick="deleteDepItem(' + idx + ')"><i class="fas fa-trash"></i> Sil</button>' +
+          '</div></td></tr>';
+      }).join("");
+    }
+    function openDepartedModal() {
+      document.getElementById("depId").value = "";
+      document.getElementById("depModalTitle").innerHTML = '<i class="fas fa-user-plus"></i> Yeni Vefat Kaydı Ekle';
+      var maxNo = (fullData.departed || []).reduce(function(m, r) { return Math.max(m, parseInt(r["No"], 10) || 0); }, 0);
+      document.getElementById("depNo").value = maxNo + 1;
+      ["depRank", "depSicil", "depName", "depSurname", "depLeft", "depDied", "depBurial"].forEach(function(id) { document.getElementById(id).value = ""; });
+      document.getElementById("depSehit").value = "Hayır";
+      document.getElementById("depNote").value = "-";
+      setButtonBusy("btnSaveDeparted", false);
+      document.getElementById("modalDeparted").style.display = "flex";
+    }
+    function editDeparted(idx) {
+      var item = renderedLists.departed[idx];
+      if (!item) return;
+      document.getElementById("depId").value = item["ID"];
+      document.getElementById("depModalTitle").innerHTML = '<i class="fas fa-edit"></i> Vefat Kaydını Düzenle';
+      document.getElementById("depNo").value = item["No"] || (idx + 1);
+      document.getElementById("depRank").value = item["Rütbe / Sınıf"] || "";
+      document.getElementById("depSicil").value = item["Sicil No"] || "";
+      document.getElementById("depName").value = item["Adı"] || "";
+      document.getElementById("depSurname").value = item["Soyadı"] || "";
+      document.getElementById("depLeft").value = item["Ayrılış Tarihi_display"] || item["Ayrılış Tarihi"] || "";
+      document.getElementById("depDied").value = item["Vefat Tarihi_display"] || item["Vefat Tarihi"] || "";
+      document.getElementById("depSehit").value = (String(item["Şehit"]).trim() === "Evet") ? "Evet" : "Hayır";
+      document.getElementById("depBurial").value = item["Defin Yeri"] || "";
+      document.getElementById("depNote").value = item["Not"] || "-";
+      setButtonBusy("btnSaveDeparted", false);
+      document.getElementById("modalDeparted").style.display = "flex";
+    }
+    function saveDepartedRecord() {
+      if (isSavingRecord) return;
+      var name = document.getElementById("depName").value.trim();
+      var surname = document.getElementById("depSurname").value.trim();
+      if (!name || !surname) { showToast("Lütfen Ad ve Soyad giriniz.", "error"); return; }
+      isSavingRecord = true;
+      setButtonBusy("btnSaveDeparted", true);
+      var no = parseInt(document.getElementById("depNo").value, 10) || 1;
+      // Tarihler metin olarak saklanır ("'" ile) ki E-Tablo gün/ay sırasını karıştırmasın
+      var asText = function(v) { v = String(v || "").trim(); return v ? "'" + v : ""; };
+      var payload = {
+        prefix: "dep",
+        ID: document.getElementById("depId").value,
+        "No": no,
+        "Rütbe / Sınıf": document.getElementById("depRank").value.trim(),
+        "Adı": name,
+        "Soyadı": surname,
+        "Sicil No": document.getElementById("depSicil").value.trim(),
+        "Ayrılış Tarihi": asText(document.getElementById("depLeft").value),
+        "Vefat Tarihi": asText(document.getElementById("depDied").value),
+        "Defin Yeri": document.getElementById("depBurial").value.trim(),
+        "Şehit": document.getElementById("depSehit").value,
+        "Not": document.getElementById("depNote").value.trim(),
+        "Sıra": no
+      };
+      sendSaveRequest("Vefat_Edenler", payload, "modalDeparted", "btnSaveDeparted");
+    }
+    function filterDeparted() {
+      var q = (document.getElementById("searchDep").value || "").toLocaleLowerCase("tr-TR");
+      var filtered = (fullData.departed || []).filter(function(item) {
+        var full = ((item["Adı"] || "") + " " + (item["Soyadı"] || "") + " " + (item["Sicil No"] || "")).toLocaleLowerCase("tr-TR");
+        return !q || full.indexOf(q) !== -1;
+      });
+      renderDepTable(filtered);
+    }
+
+    // ---------------------------------------------------------------
+    // YÖNETİM KURULU
+    // ---------------------------------------------------------------
+    function renderMgmtTable(items) {
+      renderedLists.management = (items || []).slice().sort(function(a, b) { return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0); });
+      var tbody = document.getElementById("mgmtTableBody");
+      if (!renderedLists.management.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>'; return; }
+      tbody.innerHTML = renderedLists.management.map(function(item, idx) {
+        return '<tr>' +
+          '<td><span class="badge" style="background:#e0f2fe; color:#0369a1;">' + escapeHtml(item["Kurul Türü"] || "-") + '</span></td>' +
+          '<td><strong>' + escapeHtml(item["Görevi"] || "-") + '</strong></td>' +
+          '<td>' + escapeHtml(item["Adı Soyadı"] || "-") + '</td>' +
+          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td style="text-align: right;"><div class="action-btns">' +
+            '<button type="button" class="btn-act" onclick="editManagement(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
+            '<button type="button" class="btn-act danger" onclick="deleteMgmtItem(' + idx + ')"><i class="fas fa-trash"></i> Sil</button>' +
+          '</div></td></tr>';
+      }).join("");
+    }
+    function openManagementModal() {
+      document.getElementById("mgmtId").value = "";
+      document.getElementById("mgmtModalTitle").innerHTML = '<i class="fas fa-plus-circle"></i> Yeni Kurul Üyesi Ekle';
+      document.getElementById("mgmtBoardType").value = "Yönetim Kurulu";
+      document.getElementById("mgmtRole").value = "Üye";
+      document.getElementById("mgmtName").value = "";
+      document.getElementById("mgmtOrder").value = 10;
+      setButtonBusy("btnSaveManagement", false);
+      document.getElementById("modalManagement").style.display = "flex";
+    }
+    function editManagement(idx) {
+      var item = renderedLists.management[idx];
+      if (!item) return;
+      document.getElementById("mgmtId").value = item["ID"];
+      document.getElementById("mgmtModalTitle").innerHTML = '<i class="fas fa-edit"></i> Kurul Üyesini Düzenle';
+      document.getElementById("mgmtBoardType").value = item["Kurul Türü"] || "Yönetim Kurulu";
+      document.getElementById("mgmtRole").value = item["Görevi"] || "";
+      document.getElementById("mgmtName").value = item["Adı Soyadı"] || "";
+      document.getElementById("mgmtOrder").value = item["Sıra"] || 10;
+      setButtonBusy("btnSaveManagement", false);
+      document.getElementById("modalManagement").style.display = "flex";
+    }
+    function saveManagementRecord() {
+      if (isSavingRecord) return;
+      var name = document.getElementById("mgmtName").value.trim();
+      if (!name) { showToast("Lütfen üyenin adını ve soyadını giriniz.", "error"); return; }
+      isSavingRecord = true;
+      setButtonBusy("btnSaveManagement", true);
+      sendSaveRequest("Yonetim_Kurulu", {
+        prefix: "mgmt",
+        ID: document.getElementById("mgmtId").value,
+        "Kurul Türü": document.getElementById("mgmtBoardType").value,
+        "Görevi": document.getElementById("mgmtRole").value.trim(),
+        "Adı Soyadı": name,
+        "Sıra": parseInt(document.getElementById("mgmtOrder").value, 10) || 10
+      }, "modalManagement", "btnSaveManagement");
+    }
+
+    // ---------------------------------------------------------------
+    // BELGELER
+    // ---------------------------------------------------------------
+    function safeUrl(u) {
+      u = String(u || "").trim();
+      return (/^(https?:\/\/|\/)/i.test(u)) ? u : "#";
+    }
+    function renderDocsTable(items) {
+      renderedLists.documents = (items || []).slice().sort(function(a, b) { return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0); });
+      var tbody = document.getElementById("docsTableBody");
+      if (!renderedLists.documents.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>'; return; }
+      var catNames = { tuzuk: "Tüzük", uyelik: "Üyelik", diger: "Diğer" };
+      tbody.innerHTML = renderedLists.documents.map(function(item, idx) {
+        var url = String(item["Dosya URL"] || "");
+        var full = url.charAt(0) === "/" ? "https://1982havacilar.org.tr" + url : url;
+        var link = url ? '<a href="' + escapeHtml(safeUrl(full)) + '" target="_blank" style="color:var(--navy); font-weight:700;"><i class="fas fa-file-pdf"></i> Dosyayı Aç</a>' : "-";
+        return '<tr>' +
+          '<td><strong>' + escapeHtml(item["Başlık"] || "-") + '</strong></td>' +
+          '<td><span class="badge" style="background:#fef3c7; color:#92400e;">' + escapeHtml(catNames[item["Kategori"]] || item["Kategori"] || "-") + '</span></td>' +
+          '<td>' + link + '</td>' +
+          '<td>' + escapeHtml(item["Açıklama"] || "-") + '</td>' +
+          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td style="text-align: right;"><div class="action-btns">' +
+            '<button type="button" class="btn-act" onclick="editDocument(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
+            '<button type="button" class="btn-act danger" onclick="deleteDocItem(' + idx + ')"><i class="fas fa-trash"></i> Sil</button>' +
+          '</div></td></tr>';
+      }).join("");
+    }
+    function openDocModal() {
+      document.getElementById("docId").value = "";
+      document.getElementById("docModalTitle").innerHTML = '<i class="fas fa-plus-circle"></i> Yeni Belge Ekle';
+      document.getElementById("docTitle").value = "";
+      document.getElementById("docCategory").value = "tuzuk";
+      document.getElementById("docUrl").value = "";
+      document.getElementById("docFile").value = "";
+      document.getElementById("docOrder").value = 10;
+      document.getElementById("docDescription").value = "";
+      setButtonBusy("btnSaveDocument", false);
+      document.getElementById("modalDocument").style.display = "flex";
+    }
+    function editDocument(idx) {
+      var item = renderedLists.documents[idx];
+      if (!item) return;
+      document.getElementById("docId").value = item["ID"];
+      document.getElementById("docModalTitle").innerHTML = '<i class="fas fa-edit"></i> Belgeyi Düzenle';
+      document.getElementById("docTitle").value = item["Başlık"] || "";
+      document.getElementById("docCategory").value = item["Kategori"] || "tuzuk";
+      document.getElementById("docUrl").value = item["Dosya URL"] || "";
+      document.getElementById("docFile").value = "";
+      document.getElementById("docOrder").value = parseInt(item["Sıra"], 10) || 10;
+      document.getElementById("docDescription").value = item["Açıklama"] || "";
+      setButtonBusy("btnSaveDocument", false);
+      document.getElementById("modalDocument").style.display = "flex";
+    }
+    function saveDocumentRecord() {
+      if (isSavingRecord) return;
+      var title = document.getElementById("docTitle").value.trim();
+      if (!title) { showToast("Lütfen belge başlığını giriniz.", "error"); return; }
+      var file = document.getElementById("docFile").files[0];
+      if (!file && !document.getElementById("docUrl").value.trim()) { showToast("Lütfen dosya bağlantısı yazın ya da PDF seçin.", "error"); return; }
+      isSavingRecord = true;
+      setButtonBusy("btnSaveDocument", true);
+      uploadFiles(file ? [file] : [], function(urls) {
+        sendSaveRequest("Belgeler", {
+          prefix: "doc",
+          ID: document.getElementById("docId").value,
+          "Başlık": title,
+          "Kategori": document.getElementById("docCategory").value,
+          "Dosya URL": urls[0] || document.getElementById("docUrl").value.trim(),
+          "Açıklama": document.getElementById("docDescription").value.trim(),
+          "Sıra": parseInt(document.getElementById("docOrder").value, 10) || 10
+        }, "modalDocument", "btnSaveDocument");
+      }, function() { isSavingRecord = false; setButtonBusy("btnSaveDocument", false); });
+    }
+
+    // ---------------------------------------------------------------
+    // AYARLAR
+    // ---------------------------------------------------------------
+    var SETTING_FIELDS = ["bank_name", "iban", "iban_receiver", "iban_note", "phone", "email", "address", "derbis_no", "tescil_no", "vergi_no", "mersis_no"];
+    function populateSettingsForm() {
+      var dict = {};
+      (fullData.settings || []).forEach(function(row) { dict[row["Anahtar"]] = row["Değer"]; });
+      SETTING_FIELDS.forEach(function(f) { var el = document.getElementById("set_" + f); if (el) el.value = dict[f] || ""; });
+    }
+    function saveSettingsForm() {
+      if (isSavingRecord) return;
+      isSavingRecord = true;
+      setButtonBusy("btnSaveSettings", true);
+      var payload = {};
+      SETTING_FIELDS.forEach(function(f) { payload[f] = document.getElementById("set_" + f).value.trim(); });
+      callServer("saveAdminSettings", [payload, currentToken], function(res) {
+        isSavingRecord = false; setButtonBusy("btnSaveSettings", false);
+        if (Array.isArray(res.updatedRows)) { fullData.settings = res.updatedRows; populateSettingsForm(); }
+        showToast("Genel ayarlar başarıyla kaydedildi! ✓", "success");
+      }, function() { isSavingRecord = false; setButtonBusy("btnSaveSettings", false); });
+    }
+    function changePassword() {
+      var oldP = document.getElementById("pwOld").value, n1 = document.getElementById("pwNew").value, n2 = document.getElementById("pwNew2").value;
+      if (!oldP || !n1) { showToast("Lütfen alanları doldurun.", "error"); return; }
+      if (n1 !== n2) { showToast("Yeni şifreler birbiriyle aynı değil.", "error"); return; }
+      if (n1.length < 8) { showToast("Yeni şifre en az 8 karakter olmalı.", "error"); return; }
+      setButtonBusy("btnChangePw", true, null, "Değiştiriliyor...");
+      callServer("changeAdminPassword", [currentToken, oldP, n1], function() {
+        setButtonBusy("btnChangePw", false);
+        ["pwOld", "pwNew", "pwNew2"].forEach(function(id) { document.getElementById(id).value = ""; });
+        showToast("Şifre değiştirildi ✓ Bir sonraki girişte yeni şifrenizi kullanın.", "success");
+      }, function() { setButtonBusy("btnChangePw", false); });
+    }
+
+    // ---------------------------------------------------------------
+    // ORTAK: kaydet / sil
+    // ---------------------------------------------------------------
+    function deleteNewsItem(idx) { var it = renderedLists.news[idx]; if (it) requestDeleteItem("Duyurular", it["ID"], it["_rowIndex"], it["Başlık"] || "Bu duyuru"); }
+    function deleteActItem(idx) {
+      var it = renderedLists.activities[idx];
+      if (it) requestDeleteItem("Faaliyetler", it["ID"], it["_rowIndex"], it["Başlık"] || "Bu faaliyet",
+        isStaticAct(it) ? "Bu fotoğraf sitedeki mevcut içeriktir; silerseniz siteden kalkar. Sadece gizlemek için düzenleyip “Taslak” yapabilirsiniz." : null);
+    }
+    function deleteDepItem(idx) { var it = renderedLists.departed[idx]; if (it) requestDeleteItem("Vefat_Edenler", it["ID"], it["_rowIndex"], ((it["Adı"] || "") + " " + (it["Soyadı"] || "")).trim() || "Bu vefat kaydı"); }
+    function deleteMgmtItem(idx) { var it = renderedLists.management[idx]; if (it) requestDeleteItem("Yonetim_Kurulu", it["ID"], it["_rowIndex"], it["Adı Soyadı"] || "Bu kurul üyesi"); }
+    function deleteDocItem(idx) { var it = renderedLists.documents[idx]; if (it) requestDeleteItem("Belgeler", it["ID"], it["_rowIndex"], it["Başlık"] || "Bu belge"); }
+    function requestDeleteItem(table, id, rowIndex, label, hint) {
+      pendingDelete = { table: table, id: id || "", rowIndex: rowIndex || 0 };
+      document.getElementById("confirmDeleteLabel").textContent = label || "Seçilen kayıt";
+      document.getElementById("confirmDeleteHint").textContent = hint || "Bu işlem hem yönetim panelinden hem de canlı web sitesinden bu içeriği kaldıracaktır. Sadece gizlemek istiyorsanız kaydı düzenleyip durumunu \"Taslak\" yapabilirsiniz.";
+      setButtonBusy("btnConfirmDelete", false);
+      document.getElementById("modalConfirmDelete").style.display = "flex";
+    }
+    function executeConfirmedDelete() {
+      if (!pendingDelete || isSavingRecord) return;
+      isSavingRecord = true;
+      var target = pendingDelete;
+      setButtonBusy("btnConfirmDelete", true, null, "Siliniyor...");
+      callServer("deleteAdminRecord", [target.table, target.id, currentToken, target.rowIndex], function(res) {
+        isSavingRecord = false;
+        setButtonBusy("btnConfirmDelete", false);
+        closeModal("modalConfirmDelete");
+        pendingDelete = null;
+        var key = TABLE_KEY_MAP[target.table];
+        if (key && Array.isArray(res.updatedRows)) { fullData[key] = res.updatedRows; renderTableByKey(target.table); }
+        else loadAllAdminData();
+        showToast("Kayıt silindi ✓", "success");
+      }, function() { isSavingRecord = false; setButtonBusy("btnConfirmDelete", false); });
+    }
+    function sendSaveRequest(table, payload, modalId, saveBtnId) {
+      showToast("Kaydediliyor...", "info");
+      callServer("saveAdminRecord", [table, payload, currentToken], function(res) {
+        isSavingRecord = false;
+        if (saveBtnId) setButtonBusy(saveBtnId, false);
+        closeModal(modalId);
+        var key = TABLE_KEY_MAP[table];
+        if (key && Array.isArray(res.updatedRows)) { fullData[key] = res.updatedRows; renderTableByKey(table); }
+        else loadAllAdminData();
+        showToast("Kaydedildi ✓ Sitede birkaç dakika içinde görünür.", "success");
+      }, function() { isSavingRecord = false; if (saveBtnId) setButtonBusy(saveBtnId, false); });
+    }
+    function closeModal(id) {
+      if (isSavingRecord && id !== "modalConfirmDelete") return;
+      document.getElementById(id).style.display = "none";
+    }
+    function filterNews() {
+      var q = (document.getElementById("searchNews").value || "").toLocaleLowerCase("tr-TR");
+      var filtered = (fullData.news || []).filter(function(item) {
+        return !q || String(item["Başlık"] || "").toLocaleLowerCase("tr-TR").indexOf(q) !== -1 || String(item["Kategori"] || "").toLocaleLowerCase("tr-TR").indexOf(q) !== -1;
+      });
+      filtered.sort(function(a, b) { return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0); });
+      renderNewsTable(filtered);
+    }
+    var toastTimer = null;
+    function showToast(msg, type) {
+      var t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      t.style.borderLeftColor = (type === "success" ? "#22c55e" : (type === "error" ? "#ef4444" : "#c9a84c"));
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { t.style.display = "none"; }, type === "error" ? 7000 : 4000);
+    }
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Escape") document.querySelectorAll(".modal-overlay").forEach(function(m) { if (m.style.display === "flex") closeModal(m.id); });
+    });
+    window.onload = function() { checkSession(); };
+  </script>
+</body>
+</html>
