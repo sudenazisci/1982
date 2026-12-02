@@ -7688,36 +7688,23 @@ body .page-hero {
 
 /* Faaliyet galerisi */
 .act-gallery {
-  padding: 1.5rem 2rem 2rem;
+  /* Yan boşluk, oklu galerilerle aynı: kartlar her bölümde aynı genişlikte ve aynı hizada */
+  padding: 1.5rem 3rem 2rem;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  /* Tüm faaliyet kartları aynı boyutta: masaüstünde satırda 4, tablette 3, telefonda 2 kart */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.act-gallery-4 {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.act-gallery-6 {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.act-gallery-2 {
-  grid-template-columns: repeat(2, 1fr);
-}
-
 @media (max-width: 900px) {
-  .act-gallery-4,
-  .act-gallery-6 {
-    grid-template-columns: repeat(2, 1fr);
+  .act-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 600px) {
-  .act-gallery-4,
-  .act-gallery-6,
-  .act-gallery-2 {
-    grid-template-columns: repeat(2, 1fr);
+  .act-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .act-block-header {
     padding: 1.25rem;
@@ -7727,7 +7714,7 @@ body .page-hero {
     font-size: 1.6rem;
   }
   .act-gallery {
-    padding: 1rem;
+    padding: 1rem 2.4rem;
   }
 }
 
@@ -7741,7 +7728,7 @@ body .page-hero {
 
 .act-slider-track {
   display: flex !important;
-  gap: 1.2rem;
+  gap: 1rem;
   overflow-x: auto;
   scroll-behavior: smooth;
   scroll-snap-type: x mandatory;
@@ -7766,25 +7753,26 @@ body .page-hero {
 }
 
 .act-slider-track .act-gallery-item {
-  flex: 0 0 calc(33.333% - 0.8rem);
-  min-width: 240px;
+  flex: 0 0 calc((100% - 3rem) / 4);
+  min-width: 0;
   scroll-snap-align: start;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 900px) {
   .act-slider-track .act-gallery-item {
-    flex: 0 0 calc(50% - 0.6rem);
-    min-width: 200px;
+    flex: 0 0 calc((100% - 2rem) / 3);
+  }
+}
+
+@media (max-width: 600px) {
+  .act-slider-track .act-gallery-item {
+    flex: 0 0 calc((100% - 1rem) / 2);
   }
 }
 
 @media (max-width: 550px) {
   .act-slider-wrap {
     padding: 0.5rem 2.2rem 1rem;
-  }
-  .act-slider-track .act-gallery-item {
-    flex: 0 0 85%;
-    min-width: 180px;
   }
 }
 
@@ -7915,7 +7903,7 @@ body .page-hero {
 
 /* Logo galerisi (TEV) */
 .act-gallery-logo .act-img-box {
-  aspect-ratio: 16 / 7;
+  aspect-ratio: 4 / 3;
   background: #f7f9fc;
 }
 
