@@ -7,13 +7,14 @@
  *  - Oturum anahtarı (token) ile giriş, hatalı deneme sınırı
  *  - Sayfalar artık hiçbir sürümde silinip baştan yazılmaz (Vefat_Edenler dahil)
  *  - Faaliyetler: sitedeki 6 bölümün mevcut fotoğraf/yazıları da panelden yönetilir
+ *  - v5.1: Kayıtlar panelde oklarla sıralanır; silinen kayıtlar "Silinenler" sayfasından geri alınabilir
  *
  * Panelin ekranı "Panel.html" dosyasındadır (Apps Script'te ayrı bir HTML dosyası).
  */
 
 var SPREADSHEET_NAME = "1982 Havacılar Web Sitesi İçerik Yönetimi";
 var DRIVE_FOLDER_NAME = "1982 Havacılar Web Belgeleri";
-var SCHEMA_VERSION = "v5.0";
+var SCHEMA_VERSION = "v5.1";
 var SITE_URL = "https://1982havacilar.org.tr";
 var SESSION_SECONDS = 6 * 60 * 60;       // 6 saat
 var PUBLIC_CACHE_SECONDS = 120;          // site verisi 2 dk önbellekte tutulur
@@ -234,6 +235,7 @@ function initAllSheets(ss) {
   }
   ensureColumns_(shActs, ["Alt Not"]);
   seedStaticActivities_(shActs);
+  normalizeActivityOrderOnce_(shActs);
 
   // 2b. FAALİYET BÖLÜM BAŞLIKLARI (sitedeki 01-06 başlık ve açıklamaları)
   var shCats = ss.getSheetByName("Faaliyet_Kategorileri") || ss.insertSheet("Faaliyet_Kategorileri");
@@ -320,6 +322,12 @@ function initAllSheets(ss) {
       ["vergi_no", "0012725583", "Vergi No"],
       ["mersis_no", "0001272558300001", "Mersis No"]
     ].forEach(function(row) { shGen.appendRow(row); });
+  }
+
+  // 7. SİLİNENLER (geri alma için)
+  var shTrash = ss.getSheetByName("Silinenler") || ss.insertSheet("Silinenler");
+  if (shTrash.getLastRow() === 0) {
+    shTrash.appendRow(["ID", "Silinme Zamanı", "Tablo", "Kayıt ID", "Başlık", "Veri"]);
   }
 
   var defaultSheet = ss.getSheetByName("Sheet1") || ss.getSheetByName("Sayfa1");
@@ -705,7 +713,8 @@ function getAdminFullData(token) {
     departed: getSheetRows(ss, "Vefat_Edenler"),
     management: getSheetRows(ss, "Yonetim_Kurulu"),
     documents: getSheetRows(ss, "Belgeler"),
-    settings: getSheetRows(ss, "Genel_Bilgiler")
+    settings: getSheetRows(ss, "Genel_Bilgiler"),
+    trash: getSheetRows(ss, "Silinenler")
   };
 
   return JSON.stringify({
@@ -832,6 +841,7 @@ function deleteAdminRecord(table, id, token, rowIndex) {
     if (idStr) {
       for (var i = data.length - 1; i >= 1; i--) {
         if (String(data[i][0] || "").trim() === idStr) {
+          moveRowToTrash_(ss, table, data[0], data[i]);
           sheet.deleteRow(i + 1);
           deletedCount++;
         }
@@ -840,6 +850,7 @@ function deleteAdminRecord(table, id, token, rowIndex) {
       // Kimliği olmayan eski bir satır: yalnızca satır gerçekten kimliksizse sil
       var rIdx = parseInt(rowIndex, 10);
       if (rIdx >= 2 && rIdx <= sheet.getLastRow() && !String(sheet.getRange(rIdx, 1).getValue() || "").trim()) {
+        moveRowToTrash_(ss, table, data[0], data[rIdx - 1]);
         sheet.deleteRow(rIdx);
         deletedCount = 1;
       }
@@ -852,7 +863,8 @@ function deleteAdminRecord(table, id, token, rowIndex) {
     return JSON.stringify({
       status: "success",
       message: deletedCount + " kayıt silindi.",
-      updatedRows: getSheetRows(ss, table)
+      updatedRows: getSheetRows(ss, table),
+      trash: getSheetRows(ss, "Silinenler")
     });
   });
 }
@@ -888,6 +900,155 @@ function saveAdminSettings(settingsObj, token) {
       message: "Genel ayarlar kaydedildi.",
       updatedRows: getSheetRows(ss, "Genel_Bilgiler")
     });
+  });
+}
+
+// =====================================================================
+// SIRALAMA (panelde ▲▼ okları)
+// =====================================================================
+
+/** Hangi tabloda kayıtların hangi gruba göre sıralandığı. */
+function orderGroupOf_(table, rowObj) {
+  if (table === "Faaliyetler") return normalizeActivityCategory(rowObj["Kategori"]);
+  if (table === "Yonetim_Kurulu") return String(rowObj["Kurul Türü"] || "");
+  if (table === "Belgeler") return String(rowObj["Kategori"] || "");
+  return "";
+}
+
+/**
+ * Bir kaydı kendi grubu içinde bir yukarı (-1) ya da aşağı (+1) taşır.
+ * Gruptaki tüm kayıtların Sıra değeri 10, 20, 30... olarak yeniden yazılır.
+ */
+function moveRecord(table, id, direction, token) {
+  if (!isValidSession_(token)) return authError_();
+  if (["Duyurular", "Faaliyetler", "Yonetim_Kurulu", "Belgeler"].indexOf(table) === -1) {
+    return JSON.stringify({ status: "error", message: "Bu tabloda sıralama yapılamaz." });
+  }
+  return withLock_(function() {
+    var ss = getSpreadsheet();
+    var sheet = ss.getSheetByName(table);
+    var data = sheet.getDataRange().getValues();
+    var headers = data[0].map(function(h) { return String(h).trim(); });
+    var orderCol = headers.indexOf("Sıra");
+    if (orderCol === -1) return JSON.stringify({ status: "error", message: "Sıra sütunu bulunamadı." });
+
+    var rows = [];
+    for (var i = 1; i < data.length; i++) {
+      var obj = {};
+      headers.forEach(function(h, c) { obj[h] = data[i][c]; });
+      rows.push({ row: i + 1, id: String(data[i][0] || "").trim(), group: orderGroupOf_(table, obj), order: parseFloat(data[i][orderCol]) });
+    }
+    var target = rows.filter(function(r) { return r.id === String(id).trim(); })[0];
+    if (!target) return JSON.stringify({ status: "error", message: "Kayıt bulunamadı. Sayfayı yenileyin." });
+
+    var group = rows.filter(function(r) { return r.group === target.group && r.id; });
+    group.sort(function(a, b) {
+      var ao = isNaN(a.order) ? 1e9 : a.order, bo = isNaN(b.order) ? 1e9 : b.order;
+      return ao !== bo ? ao - bo : a.row - b.row;
+    });
+    var idx = group.indexOf(target);
+    var swapWith = idx + (direction < 0 ? -1 : 1);
+    if (swapWith < 0 || swapWith >= group.length) {
+      return JSON.stringify({ status: "success", message: "Kayıt zaten en " + (direction < 0 ? "üstte." : "altta."), updatedRows: getSheetRows(ss, table) });
+    }
+    var tmp = group[idx]; group[idx] = group[swapWith]; group[swapWith] = tmp;
+    group.forEach(function(r, n) {
+      var wanted = (n + 1) * 10;
+      if (r.order !== wanted) sheet.getRange(r.row, orderCol + 1).setValue(wanted);
+    });
+    SpreadsheetApp.flush();
+    clearPublicCache_();
+    return JSON.stringify({ status: "success", message: "Sıra güncellendi.", updatedRows: getSheetRows(ss, table) });
+  });
+}
+
+/**
+ * Bir kez çalışır: her faaliyet bölümünde önce sitedeki mevcut fotoğraflar (sitedeki sırasıyla),
+ * sonra panelden eklenenler gelecek şekilde Sıra'yı 10, 20, 30... yapar.
+ * Bu, sitenin bugünkü görünüşündeki sırayla birebir aynıdır.
+ */
+function normalizeActivityOrderOnce_(sheet) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty("ACT_ORDER_NORMALIZED") === "1") return;
+  var data = sheet.getDataRange().getValues();
+  var headers = data[0].map(function(h) { return String(h).trim(); });
+  var orderCol = headers.indexOf("Sıra");
+  var catCol = headers.indexOf("Kategori");
+  if (orderCol === -1 || catCol === -1) return;
+  var groups = {};
+  for (var i = 1; i < data.length; i++) {
+    var id = String(data[i][0] || "").trim();
+    if (!id) continue;
+    var g = normalizeActivityCategory(data[i][catCol]);
+    (groups[g] = groups[g] || []).push({ row: i + 1, isStatic: id.indexOf("sabit_") === 0, order: parseFloat(data[i][orderCol]) });
+  }
+  Object.keys(groups).forEach(function(g) {
+    var list = groups[g];
+    list.sort(function(a, b) {
+      if (a.isStatic !== b.isStatic) return a.isStatic ? -1 : 1;
+      var ao = isNaN(a.order) ? 1e9 : a.order, bo = isNaN(b.order) ? 1e9 : b.order;
+      return ao !== bo ? ao - bo : a.row - b.row;
+    });
+    list.forEach(function(r, n) {
+      if (r.order !== (n + 1) * 10) sheet.getRange(r.row, orderCol + 1).setValue((n + 1) * 10);
+    });
+  });
+  props.setProperty("ACT_ORDER_NORMALIZED", "1");
+}
+
+// =====================================================================
+// SİLİNENLER (geri alma)
+// =====================================================================
+
+function moveRowToTrash_(ss, table, headerRow, valueRow) {
+  try {
+    var trash = ss.getSheetByName("Silinenler");
+    if (!trash) return;
+    var obj = {};
+    headerRow.forEach(function(h, c) {
+      var v = valueRow[c];
+      obj[String(h).trim()] = (v instanceof Date) ? { __date: v.getTime() } : v;
+    });
+    var title = obj["Başlık"] || obj["Adı Soyadı"] || ((obj["Adı"] || "") + " " + (obj["Soyadı"] || "")).trim() || obj["Ad Soyad"] || "";
+    trash.appendRow(["del_" + new Date().getTime() + "_" + Utilities.getUuid().slice(0, 6), new Date(), table, String(valueRow[0] || ""), String(title), JSON.stringify(obj)]);
+    // En fazla 300 silinmiş kayıt tutulur (en eskiler atılır)
+    var extra = trash.getLastRow() - 1 - 300;
+    if (extra > 0) trash.deleteRows(2, extra);
+  } catch (e) {}
+}
+
+/** Silinen bir kaydı eski tablosuna geri koyar. */
+function restoreDeletedRecord(trashId, token) {
+  if (!isValidSession_(token)) return authError_();
+  return withLock_(function() {
+    var ss = getSpreadsheet();
+    var trash = ss.getSheetByName("Silinenler");
+    var tData = trash.getDataRange().getValues();
+    for (var i = 1; i < tData.length; i++) {
+      if (String(tData[i][0]) !== String(trashId)) continue;
+      var table = String(tData[i][2]);
+      var sheet = ss.getSheetByName(table);
+      if (!sheet || !EDITABLE_TABLES[table]) return JSON.stringify({ status: "error", message: "Kaydın tablosu bulunamadı: " + table });
+      var obj = JSON.parse(String(tData[i][5] || "{}"));
+      var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(function(h) { return String(h).trim(); });
+      var recId = String(obj[headers[0]] || "").trim();
+      if (recId) {
+        var ids = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues().map(function(r) { return String(r[0]).trim(); }) : [];
+        if (ids.indexOf(recId) !== -1) return JSON.stringify({ status: "error", message: "Bu kayıt zaten yerinde duruyor." });
+      }
+      var row = headers.map(function(h) {
+        var v = obj[h];
+        if (v && typeof v === "object" && v.__date) return new Date(v.__date);
+        if (h === "Güncellenme") return new Date();
+        return (v === undefined || v === null) ? "" : v;
+      });
+      sheet.appendRow(row);
+      trash.deleteRow(i + 1);
+      SpreadsheetApp.flush();
+      clearPublicCache_();
+      return JSON.stringify({ status: "success", message: "Kayıt geri alındı.", table: table, updatedRows: getSheetRows(ss, table), trash: getSheetRows(ss, "Silinenler") });
+    }
+    return JSON.stringify({ status: "error", message: "Silinen kayıt bulunamadı." });
   });
 }
 

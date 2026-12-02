@@ -1174,10 +1174,12 @@ function updateStaticFigure(s, rec) {
   }
 
   // Panelden eklenen ek fotoğraflar bu fotoğrafın hemen yanına gelir
+  fig.dataset.order = String(Number(rec.order) || 0);
   let anchor = fig;
   photos.slice(1).forEach((url, i) => {
     const extra = document.createElement('figure');
     extra.className = 'act-gallery-item lightbox-trigger';
+    extra.dataset.order = String((Number(rec.order) || 0) + (i + 1) / 1000);
     extra.setAttribute('data-dynamic-act', 'true');
     extra.setAttribute('data-caption', wantedCaption);
     extra.innerHTML = `
@@ -1232,7 +1234,8 @@ function applyStaticActivities(data) {
           summary: rec.caption,
           content: rec.lightbox,
           photos: rec.photos,
-          video: rec.video
+          video: rec.video,
+          order: rec.order
         });
       }
       return;
@@ -1240,6 +1243,26 @@ function applyStaticActivities(data) {
     updateStaticFigure(s, rec);
   });
   return moved;
+}
+
+/**
+ * Panelde ▲▼ ile belirlenen sırayı uygular (yalnızca panel verisi geldiyse).
+ * Varsayılan sıra sitedeki mevcut sırayla aynı olduğundan, panelde sıra
+ * değiştirilmedikçe hiçbir şey yer değiştirmez.
+ */
+function sortActivityGalleries() {
+  if (!latestStaticActivityData || !latestStaticActivityData.managed) return;
+  document.querySelectorAll('#activities .act-gallery').forEach(gallery => {
+    const items = Array.from(gallery.children).filter(el => el.classList.contains('act-gallery-item'));
+    if (items.length < 2 || items.some(el => el.dataset.order === undefined)) return;
+    const sorted = items
+      .map((el, i) => ({ el, i, o: Number(el.dataset.order) }))
+      .sort((a, b) => (a.o - b.o) || (a.i - b.i))
+      .map(x => x.el);
+    if (sorted.some((el, i) => el !== items[i])) {
+      sorted.forEach(el => gallery.appendChild(el));
+    }
+  });
 }
 
 /** İçinde hiç fotoğraf kalmayan galeri alanlarını gizler (boş kutu görünmesin). */
@@ -1271,6 +1294,7 @@ function renderDynamicActivities(items) {
   items = (Array.isArray(items) ? items : []).concat(movedStaticItems);
 
   if (items.length === 0) {
+    sortActivityGalleries();
     updateEmptyActivityGalleries();
     syncCategoryBlockGalleries();
     initActivitySliders(document);
@@ -1305,6 +1329,7 @@ function renderDynamicActivities(items) {
           fig.className = 'act-gallery-item lightbox-trigger';
           fig.setAttribute('data-dynamic-act', 'true');
           fig.setAttribute('data-caption', fullCaptionAttr);
+          fig.dataset.order = String((Number(item.order) || 0) + pIdx / 1000);
 
           const captionBody = (pIdx === 0 && safeDescText) ? safeDescText : '';
           fig.innerHTML = `
@@ -1357,6 +1382,7 @@ function renderDynamicActivities(items) {
     }
   });
 
+  sortActivityGalleries();
   updateEmptyActivityGalleries();
   syncCategoryBlockGalleries();
   initActivitySliders(document);

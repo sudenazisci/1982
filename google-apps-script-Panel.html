@@ -115,6 +115,12 @@
     .info-box ol, .info-box ul { margin: 0.4rem 0 0 1.2rem; }
     .settings-card { background: #fff; border-radius: var(--radius); border: 1px solid var(--border); padding: 2rem; margin-top: 1.5rem; }
     .content-area { min-width: 0; width: 100%; }
+    .order-cell { display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+    .order-pos { font-weight: 800; color: var(--navy); min-width: 1.6rem; }
+    .order-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); background: #fff; cursor: pointer; font-size: 0.7rem; color: var(--navy); }
+    .order-btn:hover:not(:disabled) { background: var(--gold-light); border-color: var(--gold); }
+    .order-btn:disabled { opacity: 0.3; cursor: default; }
+    .order-tip { font-size: 0.82rem; color: var(--muted); margin: -0.4rem 0 0.8rem; }
     @media (max-width: 900px) {
       body { display: block; }
       .app-layout { flex-direction: column; }
@@ -187,7 +193,7 @@
         </div>
         <div class="data-table-card">
           <table class="cms-table">
-            <thead><tr><th>Başlık</th><th>Kategori</th><th>Tarih</th><th>Ana Sayfa</th><th>Sıra</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <thead><tr><th>Başlık</th><th>Kategori</th><th>Tarih</th><th>Ana Sayfa</th><th title="Sitede görünme sırası">Sıra</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr></thead>
             <tbody id="newsTableBody"><tr><td colspan="7" style="text-align:center;">Yükleniyor...</td></tr></tbody>
           </table>
         </div>
@@ -210,9 +216,10 @@
         <div class="info-box blue" id="actStaticInfo" style="display:none;">
           <i class="fas fa-circle-info"></i> <strong>"Sitedeki mevcut içerik"</strong> etiketli kayıtlar, sitede zaten görünen fotoğraflardır. Düzenlediğinizde sitede aynı yerde güncellenir, sildiğinizde siteden kalkar. (Bu özellik, sitenin yeni sürümü yayına alındığında çalışır.)
         </div>
+        <p class="order-tip"><i class="fas fa-arrows-up-down"></i> <strong>Sıra</strong> sütunu, kaydın kendi bölümünde kaçıncı sırada göründüğünü gösterir. Yerini değiştirmek için ▲ ▼ oklarını kullanın; sitede de bu sırayla görünür.</p>
         <div class="data-table-card">
           <table class="cms-table">
-            <thead><tr><th style="width:70px;">Görsel</th><th>Başlık</th><th>Bölüm</th><th>Tür</th><th>Fotoğraf</th><th>Sıra</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <thead><tr><th style="width:70px;">Görsel</th><th>Başlık</th><th>Bölüm</th><th>Tür</th><th>Fotoğraf</th><th title="Bölüm içindeki sırası">Bölümdeki Sıra</th><th>Durum</th><th style="text-align: right;">İşlemler</th></tr></thead>
             <tbody id="actsTableBody"><tr><td colspan="8" style="text-align:center;">Yükleniyor...</td></tr></tbody>
           </table>
         </div>
@@ -249,7 +256,7 @@
         </div>
         <div class="data-table-card">
           <table class="cms-table">
-            <thead><tr><th>Kurul</th><th>Görevi</th><th>Adı Soyadı</th><th>Sıra</th><th style="text-align: right;">İşlemler</th></tr></thead>
+            <thead><tr><th>Kurul</th><th>Görevi</th><th>Adı Soyadı</th><th title="Kurul içindeki sırası">Sıra</th><th style="text-align: right;">İşlemler</th></tr></thead>
             <tbody id="mgmtTableBody"><tr><td colspan="5" style="text-align:center;">Yükleniyor...</td></tr></tbody>
           </table>
         </div>
@@ -321,6 +328,12 @@
         </div>
 
         <div class="settings-card">
+          <h3 class="set-h3" style="margin-top:0;"><i class="fas fa-trash-can-arrow-up" style="color:var(--gold);"></i> Son Silinenler</h3>
+          <p style="font-size:0.85rem;color:var(--muted);margin-bottom:1rem;">Panelden silinen kayıtlar burada tutulur. “Geri Al” ile kayıt eski yerine döner ve sitede yeniden görünür.</p>
+          <div class="data-table-card"><table class="cms-table" style="min-width:600px;"><thead><tr><th>Silinme</th><th>Bölüm</th><th>Kayıt</th><th></th></tr></thead><tbody id="trashTableBody"><tr><td colspan="4">Yükleniyor...</td></tr></tbody></table></div>
+        </div>
+
+        <div class="settings-card">
           <h3 class="set-h3" style="margin-top:0;"><i class="fas fa-table" style="color:var(--gold);"></i> Veri Kaynağı</h3>
           <p style="font-size:0.88rem;color:#334155;line-height:1.6;">Panelde yaptığınız her değişiklik Google E-Tablo'ya kaydedilir ve sitede birkaç dakika içinde görünür. E-Tablo'ya doğrudan da bakabilirsiniz; Google E-Tablo kendi sürüm geçmişini tuttuğu için (Dosya &gt; Sürüm geçmişi) yanlışlıkla silinen bir kaydı oradan geri alabilirsiniz.</p>
           <p style="margin-top:0.8rem;"><a id="sheetLink" href="#" target="_blank" class="btn-act" style="text-decoration:none;"><i class="fas fa-up-right-from-square"></i> E-Tablo'yu Aç</a></p>
@@ -339,7 +352,7 @@
       <p style="font-size: 0.95rem; color: #334155; line-height: 1.5; margin-bottom: 0.8rem;">
         <strong id="confirmDeleteLabel" style="color: var(--navy);"></strong> kaydını kalıcı olarak silmek istediğinize emin misiniz?
       </p>
-      <p style="font-size: 0.82rem; color: var(--muted);" id="confirmDeleteHint">Bu işlem hem yönetim panelinden hem de canlı web sitesinden bu içeriği kaldıracaktır. Sadece gizlemek istiyorsanız kaydı düzenleyip durumunu "Taslak" yapabilirsiniz.</p>
+      <p style="font-size: 0.82rem; color: var(--muted);" id="confirmDeleteHint">Kayıt siteden kalkar. Gerekirse Ayarlar sekmesindeki “Son Silinenler” bölümünden geri alabilirsiniz. Sadece gizlemek istiyorsanız kaydı düzenleyip durumunu "Taslak" yapabilirsiniz.</p>
       <div class="modal-footer" style="margin-top: 1.5rem;">
         <button type="button" class="btn-cancel" onclick="closeModal('modalConfirmDelete')">Vazgeç</button>
         <button type="button" class="btn-danger-solid" id="btnConfirmDelete" onclick="executeConfirmedDelete()"><i class="fas fa-trash"></i> Evet, Sil</button>
@@ -363,9 +376,9 @@
       <div class="form-group"><label>Fotoğraflar (birden fazla seçebilirsiniz)</label><input type="file" id="newsImageFiles" class="form-control" accept="image/*" multiple onchange="renderNewsImagePreview()"><small style="color:#64748b">Fotoğraflar otomatik küçültülüp hızlıca yüklenir. Altın çerçeveli olan kapak görselidir.</small></div>
       <div id="newsImagePreview" style="display:flex;gap:8px;overflow-x:auto;padding:6px 0;max-height:115px;"></div>
       <input type="hidden" id="newsGalleryUrls" value="[]">
+      <input type="hidden" id="newsOrder">
       <div class="form-grid-2">
         <div class="form-group"><label>Yayın Durumu</label><select id="newsStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak (sitede görünmez)</option></select></div>
-        <div class="form-group"><label>Sıra (küçük sayı önce görünür)</label><input type="number" id="newsOrder" class="form-control" value="10"></div>
       </div>
       <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalNews')">İptal</button><button type="button" class="btn-save" id="btnSaveNews" onclick="saveNewsRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
     </div>
@@ -389,7 +402,7 @@
       <div class="form-group"><label>Fotoğraflar</label><input type="file" id="actPhotoFiles" class="form-control" accept="image/*" multiple onchange="renderActivityPhotoPreview()"><textarea id="actPhotos" style="display:none"></textarea><small style="color:#64748b">Fotoğraflar otomatik küçültülüp Drive'a yüklenir. Kayıtlı bir fotoğrafı öne almak için üzerine tıklayın; kaldırmak için × düğmesine basın.</small><div id="actPhotoPreview" style="display:flex;gap:8px;overflow-x:auto;padding:6px 0;max-height:115px"></div></div>
       <div class="form-grid-2">
         <div class="form-group"><label>YouTube Video Bağlantısı (isteğe bağlı)</label><input type="text" id="actVideo" class="form-control" placeholder="https://www.youtube.com/watch?v=..."></div>
-        <div class="form-group"><label>Sıra (panelde listeleme sırası)</label><input type="number" id="actOrder" class="form-control" value="10"></div>
+        <input type="hidden" id="actOrder">
       </div>
       <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalActivity')">İptal</button><button type="button" class="btn-save" id="btnSaveActivity" onclick="saveActivityRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
     </div>
@@ -443,7 +456,7 @@
       </div>
       <div class="form-grid-2">
         <div class="form-group"><label>Adı Soyadı *</label><input type="text" id="mgmtName" class="form-control"></div>
-        <div class="form-group"><label>Gösterim Sırası</label><input type="number" id="mgmtOrder" class="form-control" value="10"></div>
+        <input type="hidden" id="mgmtOrder">
       </div>
       <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalManagement')">İptal</button><button type="button" class="btn-save" id="btnSaveManagement" onclick="saveManagementRecord()"><i class="fas fa-check"></i> Kaydet</button></div>
     </div>
@@ -457,7 +470,7 @@
       <div class="form-group"><label>Belge Başlığı *</label><input type="text" id="docTitle" class="form-control" placeholder="Örn: Güncel Tüzük Dosyası"></div>
       <div class="form-grid-2">
         <div class="form-group"><label>Görüntüleneceği Sayfa</label><select id="docCategory" class="form-control"><option value="tuzuk">Tüzük Sayfası</option><option value="uyelik">Üyelik Sayfası</option><option value="diger">Diğer Resmi Belgeler</option></select></div>
-        <div class="form-group"><label>Sıra</label><input type="number" id="docOrder" class="form-control" value="10"></div>
+        <input type="hidden" id="docOrder">
       </div>
       <div class="form-group"><label>Dosya Bağlantısı</label><input type="text" id="docUrl" class="form-control" placeholder="/belgeler/...pdf veya https://..."></div>
       <div class="form-group"><label>…ya da yeni PDF yükleyin</label><input type="file" id="docFile" class="form-control" accept="application/pdf"><small style="color:#64748b">Dosya seçerseniz Kaydet'e bastığınızda Drive'a yüklenir ve bağlantı otomatik yazılır.</small></div>
@@ -689,6 +702,7 @@
       filterDeparted();
       renderMgmtTable(fullData.management);
       renderDocsTable(fullData.documents);
+      renderTrash();
     }
     function normalizeActivityCategory(category) {
       var value = String(category || "").trim();
@@ -731,7 +745,7 @@
           '<td>' + escapeHtml(item["Kategori"] || "-") + '</td>' +
           '<td>' + escapeHtml(item["Tarih_display"] || item["Tarih"] || "-") + '</td>' +
           '<td>' + homeBadge + '</td>' +
-          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td>' + orderCell("Duyurular", item) + '</td>' +
           '<td>' + badge + '</td>' +
           '<td style="text-align: right;"><div class="action-btns">' +
             '<button type="button" class="btn-act" onclick="editNews(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
@@ -750,7 +764,7 @@
       document.getElementById("newsCoverFile").value = "";
       document.getElementById("newsImageFiles").value = "";
       document.getElementById("newsGalleryUrls").value = "[]";
-      document.getElementById("newsOrder").value = 10;
+      document.getElementById("newsOrder").value = "";
       renderNewsImagePreview();
       document.getElementById("newsStatus").value = "Yayınlandı";
       setButtonBusy("btnSaveNews", false);
@@ -774,7 +788,7 @@
       document.getElementById("newsCoverFile").value = "";
       document.getElementById("newsGalleryUrls").value = JSON.stringify(parseList(item["Görseller"]));
       document.getElementById("newsImageFiles").value = "";
-      document.getElementById("newsOrder").value = parseInt(item["Sıra"], 10) || 10;
+      document.getElementById("newsOrder").value = item["Sıra"] || "";
       renderNewsImagePreview();
       document.getElementById("newsStatus").value = isPublished(item["Durum"]) ? "Yayınlandı" : "Taslak";
       setButtonBusy("btnSaveNews", false);
@@ -838,7 +852,7 @@
           "Görseller": JSON.stringify(existingUrls.concat(uploaded)),
           "İçerik": getEditorHtml(newsQuillEditor, "newsQuill"),
           "Ana Sayfada Göster": document.getElementById("newsShowHome").value || "Evet",
-          "Sıra": parseInt(document.getElementById("newsOrder").value, 10) || 10,
+          "Sıra": resolveOrder("Duyurular", document.getElementById("newsId").value, ""),
           "Durum": document.getElementById("newsStatus").value || "Yayınlandı"
         };
         sendSaveRequest("Duyurular", payload, "modalNews", "btnSaveNews");
@@ -889,7 +903,7 @@
       filtered.sort(function(a, b) {
         var ca = categoryIndex(a["Kategori"]), cb = categoryIndex(b["Kategori"]);
         if (ca !== cb) return ca - cb;
-        return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0);
+        return byOrder(a, b);
       });
       renderActsTable(filtered);
     }
@@ -916,7 +930,7 @@
           '<td><span class="badge" style="background:#f1f5f9; color:var(--navy);">' + escapeHtml(catLabel) + '</span></td>' +
           '<td>' + kind + '</td>' +
           '<td>' + (photos.length ? photos.length : "-") + '</td>' +
-          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td>' + orderCell("Faaliyetler", item) + '</td>' +
           '<td>' + badge + '</td>' +
           '<td style="text-align: right;"><div class="action-btns">' +
             '<button type="button" class="btn-act" onclick="editActivity(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
@@ -943,7 +957,7 @@
       document.getElementById("actNote").value = "";
       document.getElementById("actPhotos").value = "";
       document.getElementById("actPhotoFiles").value = "";
-      document.getElementById("actOrder").value = 10;
+      document.getElementById("actOrder").value = "";
       renderActivityPhotoPreview();
       document.getElementById("actVideo").value = "";
       document.getElementById("actStatus").value = "Yayınlandı";
@@ -966,7 +980,7 @@
       document.getElementById("actNote").value = item["Alt Not"] || "";
       document.getElementById("actPhotos").value = parseList(item["Fotoğraflar"]).join("\n");
       document.getElementById("actPhotoFiles").value = "";
-      document.getElementById("actOrder").value = parseInt(item["Sıra"], 10) || 10;
+      document.getElementById("actOrder").value = item["Sıra"] || "";
       renderActivityPhotoPreview();
       document.getElementById("actVideo").value = item["Video"] || "";
       document.getElementById("actStatus").value = isPublished(item["Durum"]) ? "Yayınlandı" : "Taslak";
@@ -1015,7 +1029,7 @@
           "İçerik": getEditorHtml(actQuillEditor, "actQuill"),
           "Fotoğraflar": existing.concat(uploaded).join("\n"),
           "Video": document.getElementById("actVideo").value.trim(),
-          "Sıra": parseInt(document.getElementById("actOrder").value, 10) || 10,
+          "Sıra": resolveOrder("Faaliyetler", id, normalizeActivityCategory(document.getElementById("actCategory").value)),
           "Durum": document.getElementById("actStatus").value || "Yayınlandı",
           "Alt Not": isStatic ? document.getElementById("actNote").value.trim() : ""
         };
@@ -1141,7 +1155,11 @@
     // YÖNETİM KURULU
     // ---------------------------------------------------------------
     function renderMgmtTable(items) {
-      renderedLists.management = (items || []).slice().sort(function(a, b) { return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0); });
+      var boards = ["Kurucu Üyeler", "Yönetim Kurulu", "Denetim Kurulu"];
+      renderedLists.management = (items || []).slice().sort(function(a, b) {
+        var ga = boards.indexOf(a["Kurul Türü"]), gb = boards.indexOf(b["Kurul Türü"]);
+        return ga !== gb ? ga - gb : byOrder(a, b);
+      });
       var tbody = document.getElementById("mgmtTableBody");
       if (!renderedLists.management.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>'; return; }
       tbody.innerHTML = renderedLists.management.map(function(item, idx) {
@@ -1149,7 +1167,7 @@
           '<td><span class="badge" style="background:#e0f2fe; color:#0369a1;">' + escapeHtml(item["Kurul Türü"] || "-") + '</span></td>' +
           '<td><strong>' + escapeHtml(item["Görevi"] || "-") + '</strong></td>' +
           '<td>' + escapeHtml(item["Adı Soyadı"] || "-") + '</td>' +
-          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td>' + orderCell("Yonetim_Kurulu", item) + '</td>' +
           '<td style="text-align: right;"><div class="action-btns">' +
             '<button type="button" class="btn-act" onclick="editManagement(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
             '<button type="button" class="btn-act danger" onclick="deleteMgmtItem(' + idx + ')"><i class="fas fa-trash"></i> Sil</button>' +
@@ -1162,7 +1180,7 @@
       document.getElementById("mgmtBoardType").value = "Yönetim Kurulu";
       document.getElementById("mgmtRole").value = "Üye";
       document.getElementById("mgmtName").value = "";
-      document.getElementById("mgmtOrder").value = 10;
+      document.getElementById("mgmtOrder").value = "";
       setButtonBusy("btnSaveManagement", false);
       document.getElementById("modalManagement").style.display = "flex";
     }
@@ -1174,7 +1192,7 @@
       document.getElementById("mgmtBoardType").value = item["Kurul Türü"] || "Yönetim Kurulu";
       document.getElementById("mgmtRole").value = item["Görevi"] || "";
       document.getElementById("mgmtName").value = item["Adı Soyadı"] || "";
-      document.getElementById("mgmtOrder").value = item["Sıra"] || 10;
+      document.getElementById("mgmtOrder").value = item["Sıra"] || "";
       setButtonBusy("btnSaveManagement", false);
       document.getElementById("modalManagement").style.display = "flex";
     }
@@ -1190,7 +1208,7 @@
         "Kurul Türü": document.getElementById("mgmtBoardType").value,
         "Görevi": document.getElementById("mgmtRole").value.trim(),
         "Adı Soyadı": name,
-        "Sıra": parseInt(document.getElementById("mgmtOrder").value, 10) || 10
+        "Sıra": resolveOrder("Yonetim_Kurulu", document.getElementById("mgmtId").value, document.getElementById("mgmtBoardType").value)
       }, "modalManagement", "btnSaveManagement");
     }
 
@@ -1202,7 +1220,10 @@
       return (/^(https?:\/\/|\/)/i.test(u)) ? u : "#";
     }
     function renderDocsTable(items) {
-      renderedLists.documents = (items || []).slice().sort(function(a, b) { return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0); });
+      renderedLists.documents = (items || []).slice().sort(function(a, b) {
+        var ga = String(a["Kategori"] || ""), gb = String(b["Kategori"] || "");
+        return ga !== gb ? (ga < gb ? -1 : 1) : byOrder(a, b);
+      });
       var tbody = document.getElementById("docsTableBody");
       if (!renderedLists.documents.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--muted);">Kayıt bulunamadı.</td></tr>'; return; }
       var catNames = { tuzuk: "Tüzük", uyelik: "Üyelik", diger: "Diğer" };
@@ -1215,7 +1236,7 @@
           '<td><span class="badge" style="background:#fef3c7; color:#92400e;">' + escapeHtml(catNames[item["Kategori"]] || item["Kategori"] || "-") + '</span></td>' +
           '<td>' + link + '</td>' +
           '<td>' + escapeHtml(item["Açıklama"] || "-") + '</td>' +
-          '<td>' + escapeHtml(item["Sıra"] || "-") + '</td>' +
+          '<td>' + orderCell("Belgeler", item) + '</td>' +
           '<td style="text-align: right;"><div class="action-btns">' +
             '<button type="button" class="btn-act" onclick="editDocument(' + idx + ')"><i class="fas fa-edit"></i> Düzenle</button>' +
             '<button type="button" class="btn-act danger" onclick="deleteDocItem(' + idx + ')"><i class="fas fa-trash"></i> Sil</button>' +
@@ -1229,7 +1250,7 @@
       document.getElementById("docCategory").value = "tuzuk";
       document.getElementById("docUrl").value = "";
       document.getElementById("docFile").value = "";
-      document.getElementById("docOrder").value = 10;
+      document.getElementById("docOrder").value = "";
       document.getElementById("docDescription").value = "";
       setButtonBusy("btnSaveDocument", false);
       document.getElementById("modalDocument").style.display = "flex";
@@ -1243,7 +1264,7 @@
       document.getElementById("docCategory").value = item["Kategori"] || "tuzuk";
       document.getElementById("docUrl").value = item["Dosya URL"] || "";
       document.getElementById("docFile").value = "";
-      document.getElementById("docOrder").value = parseInt(item["Sıra"], 10) || 10;
+      document.getElementById("docOrder").value = item["Sıra"] || "";
       document.getElementById("docDescription").value = item["Açıklama"] || "";
       setButtonBusy("btnSaveDocument", false);
       document.getElementById("modalDocument").style.display = "flex";
@@ -1264,7 +1285,7 @@
           "Kategori": document.getElementById("docCategory").value,
           "Dosya URL": urls[0] || document.getElementById("docUrl").value.trim(),
           "Açıklama": document.getElementById("docDescription").value.trim(),
-          "Sıra": parseInt(document.getElementById("docOrder").value, 10) || 10
+          "Sıra": resolveOrder("Belgeler", document.getElementById("docId").value, document.getElementById("docCategory").value)
         }, "modalDocument", "btnSaveDocument");
       }, function() { isSavingRecord = false; setButtonBusy("btnSaveDocument", false); });
     }
@@ -1304,6 +1325,83 @@
     }
 
     // ---------------------------------------------------------------
+    // SIRALAMA (▲▼)
+    // ---------------------------------------------------------------
+    var ORDER_GROUP = {
+      "Duyurular": function() { return ""; },
+      "Faaliyetler": function(r) { return normalizeActivityCategory(r["Kategori"]); },
+      "Yonetim_Kurulu": function(r) { return String(r["Kurul Türü"] || ""); },
+      "Belgeler": function(r) { return String(r["Kategori"] || ""); }
+    };
+    function byOrder(a, b) {
+      var ao = parseFloat(a["Sıra"]), bo = parseFloat(b["Sıra"]);
+      ao = isNaN(ao) ? 1e9 : ao; bo = isNaN(bo) ? 1e9 : bo;
+      return ao !== bo ? ao - bo : (a._rowIndex || 0) - (b._rowIndex || 0);
+    }
+    function groupRows(table, group) {
+      return (fullData[TABLE_KEY_MAP[table]] || []).filter(function(r) { return ORDER_GROUP[table](r) === group; }).sort(byOrder);
+    }
+    /** Düzenlenen kayıt aynı gruptaysa sırası korunur; yeni ya da başka gruba taşınan kayıt sona eklenir. */
+    function resolveOrder(table, id, group) {
+      var rows = groupRows(table, group);
+      var me = id ? rows.filter(function(r) { return String(r["ID"]) === String(id); })[0] : null;
+      if (me && me["Sıra"] !== "" && me["Sıra"] !== undefined) return me["Sıra"];
+      var max = rows.reduce(function(m, r) { var o = parseFloat(r["Sıra"]); return isNaN(o) ? m : Math.max(m, o); }, 0);
+      return Math.floor(max / 10) * 10 + 10;
+    }
+    function orderCell(table, item) {
+      var rows = groupRows(table, ORDER_GROUP[table](item));
+      var pos = rows.indexOf(item);
+      var id = escapeHtml(item["ID"]);
+      return '<div class="order-cell"><span class="order-pos">' + (pos + 1) + '.</span>' +
+        '<button type="button" class="order-btn" title="Bir yukarı taşı" data-table="' + table + '" data-id="' + id + '" onclick="moveItem(this,-1)"' + (pos <= 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button type="button" class="order-btn" title="Bir aşağı taşı" data-table="' + table + '" data-id="' + id + '" onclick="moveItem(this,1)"' + (pos === rows.length - 1 ? ' disabled' : '') + '>▼</button></div>';
+    }
+    function moveItem(btn, dir) {
+      if (isSavingRecord) return;
+      var table = btn.getAttribute("data-table"), id = btn.getAttribute("data-id");
+      if (!id) { showToast("Bu kaydın kimliği yok; sayfayı yenileyip tekrar deneyin.", "error"); return; }
+      isSavingRecord = true;
+      document.querySelectorAll(".order-btn").forEach(function(b) { b.disabled = true; });
+      callServer("moveRecord", [table, id, dir, currentToken], function(res) {
+        isSavingRecord = false;
+        if (Array.isArray(res.updatedRows)) fullData[TABLE_KEY_MAP[table]] = res.updatedRows;
+        renderTableByKey(table);
+        showToast(res.message || "Sıra güncellendi ✓", "success");
+      }, function() { isSavingRecord = false; renderTableByKey(table); });
+    }
+
+    // ---------------------------------------------------------------
+    // SİLİNENLER (geri alma)
+    // ---------------------------------------------------------------
+    var TABLE_LABELS = { "Duyurular": "Duyurular", "Faaliyetler": "Faaliyetler", "Vefat_Edenler": "Aramızdan Ayrılanlar", "Yonetim_Kurulu": "Yönetim & Denetim", "Belgeler": "Belgeler" };
+    function renderTrash() {
+      var rows = (fullData.trash || []).slice().reverse();
+      var tbody = document.getElementById("trashTableBody");
+      if (!tbody) return;
+      if (!rows.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:var(--muted);">Silinmiş kayıt yok.</td></tr>'; return; }
+      tbody.innerHTML = rows.map(function(r) {
+        return '<tr><td>' + escapeHtml(r["Silinme Zamanı_display"] || r["Silinme Zamanı"] || "") + '</td>' +
+          '<td>' + escapeHtml(TABLE_LABELS[r["Tablo"]] || r["Tablo"]) + '</td>' +
+          '<td><strong>' + escapeHtml(r["Başlık"] || r["Kayıt ID"] || "-") + '</strong></td>' +
+          '<td style="text-align:right;"><button type="button" class="btn-act" data-id="' + escapeHtml(r["ID"]) + '" onclick="restoreTrash(this)"><i class="fas fa-rotate-left"></i> Geri Al</button></td></tr>';
+      }).join("");
+    }
+    function restoreTrash(btn) {
+      if (isSavingRecord) return;
+      isSavingRecord = true;
+      btn.disabled = true;
+      callServer("restoreDeletedRecord", [btn.getAttribute("data-id"), currentToken], function(res) {
+        isSavingRecord = false;
+        var key = TABLE_KEY_MAP[res.table];
+        if (key && Array.isArray(res.updatedRows)) { fullData[key] = res.updatedRows; renderTableByKey(res.table); }
+        fullData.trash = res.trash || fullData.trash;
+        renderTrash();
+        showToast("Kayıt geri alındı ✓ (" + (TABLE_LABELS[res.table] || res.table) + ")", "success");
+      }, function() { isSavingRecord = false; btn.disabled = false; });
+    }
+
+    // ---------------------------------------------------------------
     // ORTAK: kaydet / sil
     // ---------------------------------------------------------------
     function deleteNewsItem(idx) { var it = renderedLists.news[idx]; if (it) requestDeleteItem("Duyurular", it["ID"], it["_rowIndex"], it["Başlık"] || "Bu duyuru"); }
@@ -1318,7 +1416,7 @@
     function requestDeleteItem(table, id, rowIndex, label, hint) {
       pendingDelete = { table: table, id: id || "", rowIndex: rowIndex || 0 };
       document.getElementById("confirmDeleteLabel").textContent = label || "Seçilen kayıt";
-      document.getElementById("confirmDeleteHint").textContent = hint || "Bu işlem hem yönetim panelinden hem de canlı web sitesinden bu içeriği kaldıracaktır. Sadece gizlemek istiyorsanız kaydı düzenleyip durumunu \"Taslak\" yapabilirsiniz.";
+      document.getElementById("confirmDeleteHint").textContent = hint || "Kayıt siteden kalkar. Gerekirse Ayarlar sekmesindeki “Son Silinenler” bölümünden geri alabilirsiniz. Sadece gizlemek istiyorsanız kaydı düzenleyip durumunu \"Taslak\" yapabilirsiniz.";
       setButtonBusy("btnConfirmDelete", false);
       document.getElementById("modalConfirmDelete").style.display = "flex";
     }
@@ -1335,7 +1433,8 @@
         var key = TABLE_KEY_MAP[target.table];
         if (key && Array.isArray(res.updatedRows)) { fullData[key] = res.updatedRows; renderTableByKey(target.table); }
         else loadAllAdminData();
-        showToast("Kayıt silindi ✓", "success");
+        if (Array.isArray(res.trash)) { fullData.trash = res.trash; renderTrash(); }
+        showToast("Kayıt silindi ✓ Yanlışlıkla sildiyseniz Ayarlar > Son Silinenler'den geri alabilirsiniz.", "success");
       }, function() { isSavingRecord = false; setButtonBusy("btnConfirmDelete", false); });
     }
     function sendSaveRequest(table, payload, modalId, saveBtnId) {
@@ -1359,7 +1458,7 @@
       var filtered = (fullData.news || []).filter(function(item) {
         return !q || String(item["Başlık"] || "").toLocaleLowerCase("tr-TR").indexOf(q) !== -1 || String(item["Kategori"] || "").toLocaleLowerCase("tr-TR").indexOf(q) !== -1;
       });
-      filtered.sort(function(a, b) { return (parseInt(a["Sıra"], 10) || 0) - (parseInt(b["Sıra"], 10) || 0); });
+      filtered.sort(byOrder);
       renderNewsTable(filtered);
     }
     var toastTimer = null;
