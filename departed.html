@@ -553,79 +553,73 @@ function deduplicateDeparted(records) {
   });
 }
 
+
+
 const API_URL =
   'https://script.google.com/macros/s/AKfycbwAnWMZwiibhVrTEDd1ugDaWEia-jEgr5xlSjAXG8Xy0jxm8zv93bjDm2ZCidxcEy3PvA/exec?action=getAllPublicData&_t='
   + Date.now();
 
-fetch(API_URL, { method: 'GET', redirect: 'follow' })
-  .then(res => res.json())
+fetch(API_URL, {
+  method: 'GET',
+  redirect: 'follow'
+})
+  .then(res => {
+    if (!res.ok) {
+      throw new Error('CMS bağlantı hatası: ' + res.status);
+    }
+    return res.json();
+  })
   .then(result => {
 
     if (
       result &&
       result.status === 'success' &&
-      Array.isArray(result.departed) &&
-      result.departed.length >= 80
+      Array.isArray(result.departed)
     ) {
-      // CMS verilerini al ve mükerrer kayıtları temizle
-      departed.length = 0;
 
-      const cleanRecords = deduplicateDeparted(result.departed);
-
-      cleanRecords.forEach(item => departed.push(item));
-
-    } else if (
-      result &&
-      result.status === 'success' &&
-      Array.isArray(result.departed) &&
-      result.departed.length > 0
-    ) {
-      // Az sayıdaki CMS kaydını yerel listeyle birleştir
+      // Yerel kayıtları silmeden CMS kayıtlarını güncelle.
       result.departed.forEach(item => {
+
         const existingIndex = departed.findIndex(d =>
-  normalizeText(d.name) === normalizeText(item.name) &&
-  normalizeText(d.surname) === normalizeText(item.surname)
-);
+          normalizeText(d.name) === normalizeText(item.name) &&
+          normalizeText(d.surname) === normalizeText(item.surname)
+        );
 
         if (existingIndex !== -1) {
-          departed[existingIndex] = Object.assign(
-            {},
-            departed[existingIndex],
-            item
-          );
-        } else {
-          departed.push(item);
+          departed[existingIndex] = {
+            ...departed[existingIndex],
+            ...item
+          };
         }
+
       });
 
-      // Birleştirme sonrasında da mükerrerleri temizle
-      const cleanRecords = deduplicateDeparted(departed);
-
-      departed.length = 0;
-      cleanRecords.forEach(item => departed.push(item));
     }
 
-    // Liste ve filtreleri güncelle
+    // Filtreleri ve tabloyu yeniden oluştur.
     populateYearFilter();
     filterAndSort();
 
-    console.log('Aramızdan Ayrılanlar:', departed.length, 'tekil kayıt');
+    console.log(
+      'Aramızdan Ayrılanlar:',
+      departed.length,
+      'kayıt'
+    );
+
   })
   .catch(err => {
-    console.log(
-      'Dinamik vefat kayıtları yüklenemedi, yerel kayıtlar korunuyor:',
+
+    console.error(
+      'CMS verileri yüklenemedi. Yerel kayıtlar korunuyor:',
       err
     );
 
-    // CMS yüklenemezse yerel veriler de mükerrerlerden temizlenir
-    const cleanRecords = deduplicateDeparted(departed);
-
-    departed.length = 0;
-    cleanRecords.forEach(item => departed.push(item));
-
     populateYearFilter();
     filterAndSort();
+
   });
+
+
     });
   </script>
 
