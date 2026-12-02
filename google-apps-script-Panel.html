@@ -136,6 +136,35 @@
       .modal-card { padding: 1.3rem; }
       .panel-title h2 { font-size: 1.25rem; }
     }
+    /* Sayfa Yazıları */
+    .pt-help { background: var(--gold-light); border: 1px solid #ecdcae; border-radius: 10px; padding: 0.9rem 1.1rem; font-size: 0.85rem; color: #4b3c12; line-height: 1.6; margin-bottom: 1.2rem; }
+    .pt-help b { color: var(--navy); }
+    .pt-toolbar { display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+    .pt-toolbar .search-box { flex: 1; min-width: 220px; }
+    .pt-sections { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.2rem; }
+    .pt-sec-btn { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 0.45rem 0.95rem; font-size: 0.85rem; font-weight: 700; color: var(--navy); cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; }
+    .pt-sec-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .pt-sec-btn .pt-count { background: var(--gold); color: var(--navy); border-radius: 999px; font-size: 0.7rem; padding: 0.05rem 0.45rem; }
+    .pt-list { display: flex; flex-direction: column; gap: 0.8rem; }
+    .pt-group-title { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0.6rem 0 0.1rem; }
+    .pt-field { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 0.9rem 1rem; }
+    .pt-field.changed { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,168,76,0.18); }
+    .pt-field.dirty { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+    .pt-field-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+    .pt-label { font-weight: 800; font-size: 0.86rem; color: var(--navy); }
+    .pt-badges { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+    .pt-badge { font-size: 0.7rem; font-weight: 800; border-radius: 999px; padding: 0.15rem 0.55rem; }
+    .pt-badge.saved { background: #fef3c7; color: #92400e; }
+    .pt-badge.unsaved { background: #dbeafe; color: #1e40af; }
+    .pt-field textarea.form-control, .pt-field input.form-control { width: 100%; font-size: 0.92rem; line-height: 1.5; }
+    .pt-field textarea.form-control { resize: vertical; }
+    .pt-orig { font-size: 0.75rem; color: var(--muted); margin-top: 0.4rem; line-height: 1.45; }
+    .pt-link { background: none; border: none; color: #2563eb; font-weight: 700; font-size: 0.78rem; cursor: pointer; padding: 0; }
+    .pt-img-row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    .pt-img-row img { width: 140px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: #f1f5f9; }
+    .pt-savebar { position: sticky; bottom: 0; z-index: 5; background: rgba(248,250,252,0.96); border-top: 1px solid var(--border); padding: 0.9rem 0; margin-top: 1.2rem; display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+    .pt-savebar .pt-status { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+    .pt-empty { padding: 1.5rem; text-align: center; color: var(--muted); background: #fff; border-radius: 10px; border: 1px dashed var(--border); }
   </style>
 </head>
 <body>
@@ -166,6 +195,7 @@
       </div>
       <ul class="nav-tabs">
         <li class="nav-item active" data-tab="news" onclick="switchTab('news')"><i class="fas fa-bullhorn"></i><span>Duyurular & Haberler</span></li>
+        <li class="nav-item" data-tab="pagetexts" onclick="switchTab('pagetexts')"><i class="fas fa-pen-to-square"></i><span>Sayfa Yazıları & Fotoğraflar</span></li>
         <li class="nav-item" data-tab="activities" onclick="switchTab('activities')"><i class="fas fa-award"></i><span>Faaliyetlerimiz</span></li>
         <li class="nav-item" data-tab="departed" onclick="switchTab('departed')"><i class="fas fa-star-and-crescent"></i><span>Aramızdan Ayrılanlar</span></li>
         <li class="nav-item" data-tab="management" onclick="switchTab('management')"><i class="fas fa-users-gear"></i><span>Yönetim & Denetim</span></li>
@@ -200,6 +230,32 @@
       </section>
 
       <!-- FAALİYETLER -->
+      <!-- SAYFA YAZILARI -->
+      <section id="tab-pagetexts" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-pen-to-square" style="color: var(--gold);"></i> Sayfa Yazıları ve Fotoğrafları</h2>
+            <p>Ana sayfadaki yazıları ve fotoğrafları buradan değiştirebilirsiniz. Sitenin tasarımı aynı kalır, sadece yazı ya da fotoğraf değişir.</p>
+          </div>
+          <a id="ptSiteLink" href="https://1982havacilar.org.tr/" target="_blank" class="btn-act" style="text-decoration:none;"><i class="fas fa-up-right-from-square"></i> Bu bölümü sitede aç</a>
+        </div>
+        <div class="pt-help">
+          <b>Nasıl kullanılır?</b> 1) Aşağıdan bir bölüm seçin. 2) Değiştirmek istediğiniz yazının kutusuna yeni halini yazın. 3) En alttaki <b>Değişiklikleri Kaydet</b>'e basın. Sitede birkaç dakika içinde görünür.<br>
+          Bir kelimeyi <b>kalın</b> yapmak için iki yıldız arasına yazın: <b>**kelime**</b>. Alt satıra geçmek için Enter'a basın. Bir alanı eski haline döndürmek için <b>Orijinaline dön</b>'e basın.<br>
+          <span style="opacity:.85">Telefon, e-posta, IBAN ve banka adı "Bağış, İletişim &amp; Ayarlar" sekmesinden; kurul üyelerinin isimleri "Yönetim &amp; Denetim" sekmesinden; faaliyet fotoğrafları "Faaliyetlerimiz" sekmesinden değişir.</span>
+        </div>
+        <div class="pt-toolbar">
+          <div class="search-box"><i class="fas fa-search"></i><input type="text" id="ptSearch" placeholder="Değiştirmek istediğiniz yazıyı arayın (ör. Tarihçe, IBAN, Biz Kimiz)..." oninput="renderPageTexts()"></div>
+        </div>
+        <div class="pt-sections" id="ptSections"></div>
+        <div class="pt-list" id="ptList"><div class="pt-empty">Yükleniyor...</div></div>
+        <div class="pt-savebar">
+          <button type="button" class="btn-save" id="btnSavePageTexts" onclick="savePageTextEdits()"><i class="fas fa-save"></i> Değişiklikleri Kaydet</button>
+          <button type="button" class="btn-act" onclick="discardPageTextEdits()"><i class="fas fa-rotate-left"></i> Kaydetmeden vazgeç</button>
+          <span class="pt-status" id="ptStatus">Kaydedilmemiş değişiklik yok.</span>
+        </div>
+      </section>
+
       <section id="tab-activities" class="tab-pane" style="display: none;">
         <div class="panel-head">
           <div class="panel-title">
@@ -306,6 +362,7 @@
             </div>
             <div class="form-group"><label>Dernek Merkezi Adresi</label><textarea id="set_address" class="form-control" rows="2"></textarea></div>
             <h3 class="set-h3"><i class="fas fa-id-card" style="color:var(--gold);"></i> Kurumsal Künye (Resmi Numaralar)</h3>
+            <p style="font-size:0.82rem;color:var(--muted);margin:-0.4rem 0 1rem;">Not: Bu bölümdeki adres, hesap sahibi ve resmi numaralar sitede kendiliğinden değişmez. Sitede yazan halleri <a href="#" onclick="switchTab('pagetexts');return false;">Sayfa Yazıları</a> sekmesinden değiştirin. Telefon, e-posta, banka adı ve IBAN ise buradan değişir.</p>
             <div class="form-grid-2">
               <div class="form-group"><label>DERBİS Kütük No</label><input type="text" id="set_derbis_no" class="form-control"></div>
               <div class="form-group"><label>Tescil No</label><input type="text" id="set_tescil_no" class="form-control"></div>
@@ -679,6 +736,7 @@
       showToast("Veriler yükleniyor...", "info");
       callServer("getAdminFullData", [currentToken], function(res) {
         fullData = res.data;
+        if (res.siteUrl) ptSiteUrl = res.siteUrl;
         if (res.spreadsheetUrl) document.getElementById("sheetLink").href = res.spreadsheetUrl;
         renderAllTables();
         populateSettingsForm();
@@ -703,6 +761,7 @@
       renderMgmtTable(fullData.management);
       renderDocsTable(fullData.documents);
       renderTrash();
+      renderPageTexts();
     }
     function normalizeActivityCategory(category) {
       var value = String(category || "").trim();
@@ -1461,6 +1520,195 @@
       filtered.sort(byOrder);
       renderNewsTable(filtered);
     }
+    // ---------------------------------------------------------------
+    // SAYFA YAZILARI
+    // ---------------------------------------------------------------
+    var ptCurrentSection = "";
+    var ptEdits = {};          // kaydedilmemiş değişiklikler: anahtar -> yazı
+    var ptSiteUrl = "https://1982havacilar.org.tr";
+
+    function ptFold(t) {
+      return String(t || "").toLocaleLowerCase("tr-TR").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+    function ptFields() { return (fullData && fullData.pageFields) || []; }
+    function ptSaved() { return (fullData && fullData.pageTexts) || {}; }
+    function ptFieldObj(f) { return { key: f[0], sec: f[1], secTitle: f[2], label: f[3], kind: f[4], def: f[5], preview: f[6] }; }
+    function ptDefaultValue(f) { return f.kind === "img" ? "" : f.def; }
+    function ptSavedValue(f) { var s = ptSaved()[f.key]; return (s !== undefined && s !== "") ? s : ptDefaultValue(f); }
+    function ptCurrentValue(f) { return ptEdits.hasOwnProperty(f.key) ? ptEdits[f.key] : ptSavedValue(f); }
+    function ptImgUrl(f, val) {
+      if (val) return val;
+      return f.preview ? (f.preview.charAt(0) === "/" ? ptSiteUrl.replace(/\/$/, "") + f.preview : f.preview) : "";
+    }
+    function ptSections() {
+      var order = [], seen = {};
+      ptFields().forEach(function(raw) {
+        var f = ptFieldObj(raw);
+        if (!seen[f.sec]) { seen[f.sec] = { id: f.sec, title: f.secTitle, changed: 0 }; order.push(seen[f.sec]); }
+        if (ptSaved()[f.key]) seen[f.sec].changed++;
+      });
+      return order;
+    }
+
+    function renderPageTexts() {
+      var secs = ptSections();
+      var secWrap = document.getElementById("ptSections");
+      var list = document.getElementById("ptList");
+      if (!secs.length) {
+        secWrap.innerHTML = "";
+        list.innerHTML = '<div class="pt-empty">Sayfa yazıları yüklenemedi. Apps Script\'e güncel Code.gs dosyasının yapıştırılıp yeni sürüm olarak dağıtıldığından emin olun.</div>';
+        return;
+      }
+      if (!ptCurrentSection) ptCurrentSection = secs[0].id;
+      var q = ptFold((document.getElementById("ptSearch").value || "").trim());
+
+      secWrap.innerHTML = secs.map(function(s) {
+        return '<button type="button" class="pt-sec-btn' + (!q && s.id === ptCurrentSection ? ' active' : '') + '" onclick="selectPtSection(\'' + s.id + '\')">' +
+          escapeHtml(s.title) + (s.changed ? ' <span class="pt-count" title="Değiştirilmiş alan sayısı">' + s.changed + '</span>' : '') + '</button>';
+      }).join("");
+
+      var fields = ptFields().map(ptFieldObj).filter(function(f) {
+        if (!q) return f.sec === ptCurrentSection;
+        var hay = ptFold(f.secTitle + " " + f.label + " " + ptCurrentValue(f) + " " + f.def);
+        return hay.indexOf(q) !== -1;
+      });
+
+      var link = document.getElementById("ptSiteLink");
+      var anchor = (!q && ptCurrentSection && ptCurrentSection !== "navbar" && ptCurrentSection !== "footer") ? "#" + ptCurrentSection : "";
+      link.href = ptSiteUrl.replace(/\/$/, "") + "/" + anchor;
+
+      if (!fields.length) { list.innerHTML = '<div class="pt-empty">Aradığınız yazı bulunamadı.</div>'; updatePtStatus(); return; }
+
+      var html = "", lastSec = "";
+      fields.forEach(function(f) {
+        if (q && f.sec !== lastSec) { html += '<div class="pt-group-title">' + escapeHtml(f.secTitle) + '</div>'; lastSec = f.sec; }
+        html += renderPtField(f);
+      });
+      list.innerHTML = html;
+      updatePtStatus();
+    }
+
+    function renderPtField(f) {
+      var val = ptCurrentValue(f);
+      var isChanged = !!ptSaved()[f.key];
+      var isDirty = ptEdits.hasOwnProperty(f.key);
+      var badges = (isDirty ? '<span class="pt-badge unsaved">Kaydedilmedi</span>' : '') + (isChanged && !isDirty ? '<span class="pt-badge saved">Değiştirildi</span>' : '');
+      var canRevert = f.kind === "img" ? !!val : (val !== f.def);
+      var revert = canRevert ? '<button type="button" class="pt-link" onclick="ptRevert(\'' + f.key + '\')"><i class="fas fa-rotate-left"></i> Orijinaline dön</button>' : '';
+      var body;
+      if (f.kind === "img") {
+        body = '<div class="pt-img-row"><img src="' + escapeHtml(ptImgUrl(f, val)) + '" alt="" loading="lazy">' +
+          '<div><label class="btn-act" style="cursor:pointer;"><i class="fas fa-upload"></i> Yeni fotoğraf seç<input type="file" accept="image/*" style="display:none" onchange="ptUploadImage(\'' + f.key + '\', this)"></label>' +
+          '<div class="pt-orig">' + (val ? 'Yeni fotoğraf seçildi.' : 'Sitedeki asıl fotoğraf gösteriliyor.') + '</div></div></div>';
+      } else {
+        var long = f.def.length > 70 || f.def.indexOf("\n") !== -1 || val.length > 70 || val.indexOf("\n") !== -1;
+        if (long) {
+          var rows = Math.min(10, Math.max(2, Math.ceil(val.length / 85) + (val.split("\n").length - 1)));
+          body = '<textarea class="form-control" rows="' + rows + '" data-key="' + f.key + '" oninput="ptInput(this)">' + escapeHtml(val) + '</textarea>';
+        } else {
+          body = '<input type="text" class="form-control" data-key="' + f.key + '" value="' + escapeHtml(val) + '" oninput="ptInput(this)">';
+        }
+        if (val !== f.def) body += '<div class="pt-orig"><b>Sitedeki asıl hali:</b> ' + escapeHtml(f.def).replace(/\n/g, "<br>") + '</div>';
+      }
+      return '<div class="pt-field' + (isDirty ? ' dirty' : (isChanged ? ' changed' : '')) + '" id="ptf-' + f.key + '">' +
+        '<div class="pt-field-head"><span class="pt-label">' + escapeHtml(f.label) + '</span><span class="pt-badges">' + badges + revert + '</span></div>' +
+        body + '</div>';
+    }
+
+    function selectPtSection(id) {
+      ptCurrentSection = id;
+      document.getElementById("ptSearch").value = "";
+      renderPageTexts();
+      var pane = document.getElementById("tab-pagetexts");
+      if (pane && pane.scrollIntoView) pane.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function ptFind(key) {
+      var raw = ptFields().filter(function(x) { return x[0] === key; })[0];
+      return raw ? ptFieldObj(raw) : null;
+    }
+
+    function ptSetEdit(f, value) {
+      if (value === ptSavedValue(f)) delete ptEdits[f.key];
+      else ptEdits[f.key] = value;
+    }
+
+    function ptInput(el) {
+      var f = ptFind(el.getAttribute("data-key"));
+      if (!f) return;
+      ptSetEdit(f, el.value.replace(/\r\n?/g, "\n"));
+      var box = document.getElementById("ptf-" + f.key);
+      if (box) {
+        var dirty = ptEdits.hasOwnProperty(f.key);
+        box.classList.toggle("dirty", dirty);
+        box.classList.toggle("changed", !dirty && !!ptSaved()[f.key]);
+        var badges = box.querySelector(".pt-badges");
+        if (badges) {
+          var val = ptCurrentValue(f);
+          badges.innerHTML = (dirty ? '<span class="pt-badge unsaved">Kaydedilmedi</span>' : (ptSaved()[f.key] ? '<span class="pt-badge saved">Değiştirildi</span>' : '')) +
+            (val !== f.def ? '<button type="button" class="pt-link" onclick="ptRevert(\'' + f.key + '\')"><i class="fas fa-rotate-left"></i> Orijinaline dön</button>' : '');
+        }
+      }
+      updatePtStatus();
+    }
+
+    function ptRevert(key) {
+      var f = ptFind(key);
+      if (!f) return;
+      ptSetEdit(f, ptDefaultValue(f));
+      renderPageTexts();
+    }
+
+    function ptUploadImage(key, input) {
+      var f = ptFind(key);
+      var file = input.files && input.files[0];
+      if (!f || !file) return;
+      if (!/^image\//.test(file.type)) { showToast("Lütfen bir fotoğraf dosyası seçin.", "error"); return; }
+      uploadFiles([file], function(urls) {
+        if (!urls.length) return;
+        ptSetEdit(f, urls[0]);
+        renderPageTexts();
+        showToast("Fotoğraf yüklendi. Sitede görünmesi için Değişiklikleri Kaydet'e basın.", "success");
+      });
+    }
+
+    function updatePtStatus() {
+      var n = Object.keys(ptEdits).length;
+      var st = document.getElementById("ptStatus");
+      if (st) st.textContent = n ? (n + " alanda kaydedilmemiş değişiklik var.") : "Kaydedilmemiş değişiklik yok.";
+      var btn = document.getElementById("btnSavePageTexts");
+      if (btn && !btn.disabled) btn.innerHTML = '<i class="fas fa-save"></i> Değişiklikleri Kaydet' + (n ? ' (' + n + ')' : '');
+    }
+
+    function discardPageTextEdits() {
+      if (!Object.keys(ptEdits).length) return;
+      if (!confirm("Kaydedilmemiş değişiklikler silinsin mi?")) return;
+      ptEdits = {};
+      renderPageTexts();
+    }
+
+    function savePageTextEdits() {
+      var keys = Object.keys(ptEdits);
+      if (!keys.length) { showToast("Kaydedilecek bir değişiklik yok.", "info"); return; }
+      var changes = {};
+      keys.forEach(function(k) { changes[k] = ptEdits[k]; });
+      setButtonBusy("btnSavePageTexts", true);
+      callServer("savePageTexts", [changes, currentToken], function(res) {
+        setButtonBusy("btnSavePageTexts", false, '<i class="fas fa-save"></i> Değişiklikleri Kaydet');
+        fullData.pageTexts = res.pageTexts || {};
+        ptEdits = {};
+        renderPageTexts();
+        showToast(res.message || "Kaydedildi.", "success");
+      }, function() {
+        setButtonBusy("btnSavePageTexts", false, '<i class="fas fa-save"></i> Değişiklikleri Kaydet');
+        updatePtStatus();
+      });
+    }
+
+    window.addEventListener("beforeunload", function(e) {
+      if (Object.keys(ptEdits).length) { e.preventDefault(); e.returnValue = ""; }
+    });
+
     var toastTimer = null;
     function showToast(msg, type) {
       var t = document.getElementById("toast");

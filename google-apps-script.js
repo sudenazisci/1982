@@ -8,13 +8,14 @@
  *  - Sayfalar artık hiçbir sürümde silinip baştan yazılmaz (Vefat_Edenler dahil)
  *  - Faaliyetler: sitedeki 6 bölümün mevcut fotoğraf/yazıları da panelden yönetilir
  *  - v5.1: Kayıtlar panelde oklarla sıralanır; silinen kayıtlar "Silinenler" sayfasından geri alınabilir
+ *  - v5.2: Ana sayfadaki tüm yazı ve fotoğraflar "Sayfa Yazıları" sekmesinden düzenlenir (Sayfa_Yazilari sayfası)
  *
  * Panelin ekranı "Panel.html" dosyasındadır (Apps Script'te ayrı bir HTML dosyası).
  */
 
 var SPREADSHEET_NAME = "1982 Havacılar Web Sitesi İçerik Yönetimi";
 var DRIVE_FOLDER_NAME = "1982 Havacılar Web Belgeleri";
-var SCHEMA_VERSION = "v5.1";
+var SCHEMA_VERSION = "v5.2";
 var SITE_URL = "https://1982havacilar.org.tr";
 var SESSION_SECONDS = 6 * 60 * 60;       // 6 saat
 var PUBLIC_CACHE_SECONDS = 120;          // site verisi 2 dk önbellekte tutulur
@@ -246,6 +247,9 @@ function initAllSheets(ss) {
     });
   }
 
+  // 2c. SAYFA YAZILARI (yalnızca panelden değiştirilen yazılar burada tutulur)
+  getPageTextSheet_(ss);
+
   // 3. VEFAT EDENLER — yalnızca sayfa boşsa ilk liste yazılır, sonra ASLA silinmez.
   var shDep = ss.getSheetByName("Vefat_Edenler") || ss.insertSheet("Vefat_Edenler");
   if (shDep.getLastRow() <= 1) {
@@ -468,6 +472,252 @@ function headerIndex_(headers, names, fallback) {
 }
 
 // =====================================================================
+// SAYFA YAZILARI: ana sayfadaki düzenlenebilir yazı ve fotoğraflar
+// [anahtar, bölüm kimliği, bölüm adı, alan adı, tür (text/img), sitedeki asıl yazı, asıl fotoğraf yolu]
+// Bu liste sitenin index.html dosyasındaki data-edit / data-edit-img işaretlerinden üretildi.
+// =====================================================================
+var PAGE_FIELDS = [
+  ["navbar-g1", "navbar", "Üst Menü", "Menüdeki logo", "img", "", "/assets/logo-dernek-ihmBJWet.jpg"],
+  ["navbar-t2", "navbar", "Üst Menü", "Logo yanındaki yazı (üst)", "text", "1982", ""],
+  ["navbar-t3", "navbar", "Üst Menü", "Logo yanındaki yazı (alt)", "text", "Mezunu Havacılar", ""],
+  ["navbar-t4", "navbar", "Üst Menü", "Menü yazısı", "text", "Ana Sayfa", ""],
+  ["navbar-t5", "navbar", "Üst Menü", "Menü yazısı", "text", "Kurumsal Kimlik", ""],
+  ["navbar-t6", "navbar", "Üst Menü", "Menü yazısı", "text", "Biz Kimiz", ""],
+  ["navbar-t7", "navbar", "Üst Menü", "Menü yazısı", "text", "Faaliyetlerimiz", ""],
+  ["navbar-t8", "navbar", "Üst Menü", "Menü yazısı", "text", "Aramızdan Ayrılanlar", ""],
+  ["navbar-t9", "navbar", "Üst Menü", "Menü yazısı", "text", "Üyelik", ""],
+  ["navbar-t10", "navbar", "Üst Menü", "Menü yazısı", "text", "Dernek Tüzüğü", ""],
+  ["navbar-t11", "navbar", "Üst Menü", "Menü yazısı", "text", "İletişim", ""],
+  ["hero-g1", "hero", "Giriş (Kapak)", "Kapak fotoğrafı (arka plan)", "img", "", "/assets/hero-painting-CFrfykSn.jpg"],
+  ["hero-g2", "hero", "Giriş (Kapak)", "Kapaktaki logo", "img", "", "/assets/logo-dernek-ihmBJWet.jpg"],
+  ["hero-t3", "hero", "Giriş (Kapak)", "Küçük üst başlık", "text", "Kuruluş 23.12.2024 · Tescil No: 38-087-085", ""],
+  ["hero-t4", "hero", "Giriş (Kapak)", "Büyük başlık (1. satır)", "text", "1982 Mezunu Havacılar", ""],
+  ["hero-t5", "hero", "Giriş (Kapak)", "Büyük başlık (2. satır)", "text", "Sosyal Yardımlaşma ve Dayanışma Derneği", ""],
+  ["hero-t6", "hero", "Giriş (Kapak)", "Paragraf", "text", "1980'li yıllarda Gaziemir'de yolları kesişen, ülkenin dört bir yanında dostluğunu sürdüren ve\nyaşadığı topluma değer katmaya çalışan bir grubuz.", ""],
+  ["hero-t7", "hero", "Giriş (Kapak)", "Düğme yazısı", "text", "Biz Kimiz", ""],
+  ["hero-t8", "hero", "Giriş (Kapak)", "Düğme yazısı", "text", "Üyelik Başvurusu", ""],
+  ["hero-t9", "hero", "Giriş (Kapak)", "Aşağı ok yazısı", "text", "Aşağı Kaydır", ""],
+  ["institutional-identity-t1", "institutional-identity", "Kurumsal Kimlik", "Bölüm başlığı", "text", "Kurumsal Kimlik Bilgileri", ""],
+  ["institutional-identity-t2", "institutional-identity", "Kurumsal Kimlik", "Başlık altındaki yazı", "text", "T.C. İçişleri Bakanlığı Sivil Toplumla İlişkiler Genel Müdürlüğü Tescilli Resmi STK", ""],
+  ["institutional-identity-t3", "institutional-identity", "Kurumsal Kimlik", "Belge düğmesi", "text", "Dernek Kayıt Belgesi", ""],
+  ["institutional-identity-t4", "institutional-identity", "Kurumsal Kimlik", "Belge düğmesi", "text", "Güncel Tüzük", ""],
+  ["institutional-identity-t5", "institutional-identity", "Kurumsal Kimlik", "Bilgi başlığı", "text", "Tescil No", ""],
+  ["institutional-identity-t6", "institutional-identity", "Kurumsal Kimlik", "Tescil No (bilgi)", "text", "38-087-085", ""],
+  ["institutional-identity-t7", "institutional-identity", "Kurumsal Kimlik", "Bilgi başlığı", "text", "DERBİS Kütük No", ""],
+  ["institutional-identity-t8", "institutional-identity", "Kurumsal Kimlik", "DERBİS Kütük No (bilgi)", "text", "35-087-085", ""],
+  ["institutional-identity-t9", "institutional-identity", "Kurumsal Kimlik", "Bilgi başlığı", "text", "Vergi / Charity ID", ""],
+  ["institutional-identity-t10", "institutional-identity", "Kurumsal Kimlik", "Vergi / Charity ID (bilgi)", "text", "0012725583", ""],
+  ["institutional-identity-t11", "institutional-identity", "Kurumsal Kimlik", "Bilgi başlığı", "text", "Kuruluş Tarihi", ""],
+  ["institutional-identity-t12", "institutional-identity", "Kurumsal Kimlik", "Kuruluş Tarihi (bilgi)", "text", "23 Aralık 2024", ""],
+  ["institutional-identity-t13", "institutional-identity", "Kurumsal Kimlik", "Kutu başlığı", "text", "Merkez Adresi", ""],
+  ["institutional-identity-t14", "institutional-identity", "Kurumsal Kimlik", "Adres", "text", "Atıfbey Mah. Lozan Cad. Dış Kapı No:11 B, Gaziemir / İzmir", ""],
+  ["institutional-identity-t15", "institutional-identity", "Kurumsal Kimlik", "Alan adı satırı", "text", "**Resmi Alan Adı:** 1982havacilar.org.tr", ""],
+  ["institutional-identity-t16", "institutional-identity", "Kurumsal Kimlik", "Kutu başlığı", "text", "Misyonumuz", ""],
+  ["institutional-identity-t17", "institutional-identity", "Kurumsal Kimlik", "Misyon yazısı", "text", "Atatürk ilke ve devrimleri ışığında, mezunlarımız arasında sosyal ve kültürel yardımlaşmayı güçlendirmek, eğitime ve topluma değer katmaktır.", ""],
+  ["about-t1", "about", "Biz Kimiz", "Küçük üst başlık", "text", "Biz kimiz", ""],
+  ["about-t2", "about", "Biz Kimiz", "Bölüm başlığı", "text", "Gaziemir'de başlayan dostluk, bugün bir dernek çatısı altında", ""],
+  ["about-t3", "about", "Biz Kimiz", "Paragraf", "text", "1980'li yıllarda Gaziemir'de yolları kesişen, eğitimleri sonrasında ülkenin çeşitli\nnoktalarında dostluklarını devam ettiren ve aynı amaç için uzun yıllar çalıştıktan sonra emeklilik döneminde\nbir araya gelen bir grubuz. Aramızdaki iletişimi kaybetmemeye çalışırken, yaşadığımız topluma değer katmaya\nçalışıyoruz.", ""],
+  ["about-t4", "about", "Biz Kimiz", "Bilgi başlığı", "text", "Dernek adı", ""],
+  ["about-t5", "about", "Biz Kimiz", "Dernek adı (bilgi)", "text", "1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği", ""],
+  ["about-t6", "about", "Biz Kimiz", "Bilgi başlığı", "text", "Kuruluş", ""],
+  ["about-t7", "about", "Biz Kimiz", "Kuruluş (bilgi)", "text", "23.12.2024 · Tescil No: 38-087-085", ""],
+  ["about-t8", "about", "Biz Kimiz", "Bilgi başlığı", "text", "Merkez", ""],
+  ["about-t9", "about", "Biz Kimiz", "Merkez (bilgi)", "text", "Atıf Bey Mh. Lozan Cd. No: 11, Gaziemir / İzmir", ""],
+  ["about-t10", "about", "Biz Kimiz", "Bilgi başlığı", "text", "Temsilcilikler", ""],
+  ["about-t11", "about", "Biz Kimiz", "Temsilcilikler (bilgi)", "text", "Şube açılmayacaktır. Başta Ankara, İstanbul, Eskişehir ve Antalya olmak üzere ihtiyaç duyuldukça\ntemsilcilik açılabilecektir.", ""],
+  ["about-g12", "about", "Biz Kimiz", "Büyük fotoğraf", "img", "", "/assets/grup-eski-DnIVq0DX.png"],
+  ["about-t13", "about", "Biz Kimiz", "Fotoğraf altı yazısı", "text", "Gaziemir yılları", ""],
+  ["about-g14", "about", "Biz Kimiz", "Küçük fotoğraf", "img", "", "/assets/iki-kisi-BhL5wv4j.jpg"],
+  ["about-t15", "about", "Biz Kimiz", "Fotoğraf altı yazısı", "text", "Eski dostluklar", ""],
+  ["about-t16", "about", "Biz Kimiz", "Başlık", "text", "Derneğimize Üye Olun", ""],
+  ["about-t17", "about", "Biz Kimiz", "Paragraf", "text", "Derneğimize katılarak mezunlarımız arasındaki dayanışmanın ve birlikteliğin bir parçası olabilirsiniz. Üyeliğe kabul için iki mevcut üyenin önerisi gereklidir.", ""],
+  ["about-t18", "about", "Biz Kimiz", "Düğme yazısı", "text", "Üyelik Başvurusu", ""],
+  ["about-t19", "about", "Biz Kimiz", "Başlık", "text", "Dernek Tüzüğümüz", ""],
+  ["about-t20", "about", "Biz Kimiz", "Paragraf", "text", "Sivil Toplumla İlişkiler Müdürlüğü onaylı güncel tüzüğümüze ulaşabilirsiniz.", ""],
+  ["about-t21", "about", "Biz Kimiz", "Düğme yazısı", "text", "Tüzüğü Görüntüle", ""],
+  ["about-t22", "about", "Biz Kimiz", "Düğme yazısı", "text", "İndir", ""],
+  ["purpose-t1", "purpose", "Amacımız", "Bölüm başlığı", "text", "Amacımız", ""],
+  ["purpose-t2", "purpose", "Amacımız", "Başlık altındaki yazı", "text", "Derneğimiz neden kuruldu?", ""],
+  ["purpose-t3", "purpose", "Amacımız", "Alıntı (büyük yazı)", "text", "Atatürk ilke ve inkılaplarına, laik ve demokratik Cumhuriyet değerlerine daima ve her koşulda sahip çıkan;\nbilimselliği, çağdaşlığı ve hukukun üstünlüğünü esas alan bir Sivil Toplum Kuruluşu olarak.", ""],
+  ["purpose-t4", "purpose", "Amacımız", "Başlık", "text", "Üyeler arası bağ", ""],
+  ["purpose-t5", "purpose", "Amacımız", "Paragraf", "text", "Üyelerimiz arasındaki irtibatı sağlamak, sevgi ve saygı bağlarını güçlendirmek.", ""],
+  ["purpose-t6", "purpose", "Amacımız", "Başlık", "text", "Yardımlaşma ve dayanışma", ""],
+  ["purpose-t7", "purpose", "Amacımız", "Paragraf", "text", "Sosyal, kültürel, eğitim ve sağlık başta olmak üzere ihtiyaç duyulan alanlarda yardımlaşma, dayanışma\nve işbirliği imkânlarını artırmak.", ""],
+  ["purpose-t8", "purpose", "Amacımız", "Başlık", "text", "Sivil toplum faaliyetleri", ""],
+  ["purpose-t9", "purpose", "Amacımız", "Paragraf", "text", "Sivil toplum faaliyetlerinin etkinleştirilmesini ve geliştirilmesini sağlamak; bu konuda çalışan kişi\nve kuruluşlara destek vermek.", ""],
+  ["activities-t1", "activities", "Faaliyetlerimiz (bölüm başlığı)", "Küçük üst başlık", "text", "Neler yapıyoruz", ""],
+  ["activities-t2", "activities", "Faaliyetlerimiz (bölüm başlığı)", "Bölüm başlığı", "text", "Faaliyetlerimiz", ""],
+  ["activities-t3", "activities", "Faaliyetlerimiz (bölüm başlığı)", "Başlık altındaki yazı", "text", "Topluma katkı, üyelerimize destek.", ""],
+  ["management-t1", "management", "Yönetim & Denetim (başlıklar)", "Bölüm başlığı", "text", "Yönetim & Denetim", ""],
+  ["management-t2", "management", "Yönetim & Denetim (başlıklar)", "Başlık altındaki yazı", "text", "Kurucularımız, Yönetim Kurulumuz ve Denetim Kurulumuz", ""],
+  ["management-t3", "management", "Yönetim & Denetim (başlıklar)", "Başlık", "text", "Kurucu Üyeler", ""],
+  ["management-t4", "management", "Yönetim & Denetim (başlıklar)", "Başlık", "text", "Yönetim Kurulu", ""],
+  ["management-t5", "management", "Yönetim & Denetim (başlıklar)", "Başlık", "text", "Denetim Kurulu", ""],
+  ["history-t1", "history", "Tarihçemiz", "Bölüm başlığı", "text", "Tarihçemiz", ""],
+  ["history-t2", "history", "Tarihçemiz", "Başlık altındaki yazı", "text", "Yıllar içinde büyüyen bir dostluk", ""],
+  ["history-g3", "history", "Tarihçemiz", "Tarihçe fotoğrafı", "img", "", "/assets/ali-savas-nWY9rQdo.png"],
+  ["history-t4", "history", "Tarihçemiz", "Paragraf", "text", "Emeklilik yaşamlarına ilk adımlarını attıkları 2005 yılından itibaren yıllık toplantılar ile bir araya gelen\ngrubumuz, ilerleyen yıllarda toplantı sıklıklarını artırmıştır.", ""],
+  ["history-t5", "history", "Tarihçemiz", "Paragraf", "text", "2015'lerden sonra grubun emekli sayısındaki artış, artık bir sivil toplum kuruluşu gibi düşünerek hareket\netmenin yararlı olacağı kanısına varmasına yol açmıştır.", ""],
+  ["history-t6", "history", "Tarihçemiz", "Paragraf", "text", "Bu yolculukta merhum **Ali SAVAŞ** devremizin öncülüğünü saygıyla\nanıyoruz.", ""],
+  ["donation-t1", "donation", "Bağış", "Küçük üst başlık", "text", "Bağış ve destek", ""],
+  ["donation-t2", "donation", "Bağış", "Bölüm başlığı", "text", "Çalışmalarımıza destek olun", ""],
+  ["donation-t3", "donation", "Bağış", "Paragraf", "text", "Faaliyetlerimize destek olmak için bağışlarınızı bekliyoruz. Çalışmalarımıza destek olmak istediğiniz her an\nbağışlarınızı aşağıdaki hesabımıza, açıklama kısmına **bağış** yazarak yollayabilirsiniz.", ""],
+  ["donation-t4", "donation", "Bağış", "Banka şubesi", "text", "Gıda Çarşısı Şubesi / İzmir", ""],
+  ["donation-t5", "donation", "Bağış", "Bilgi başlığı", "text", "Hesap adı", ""],
+  ["donation-t6", "donation", "Bağış", "Hesap adı (bilgi)", "text", "1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği", ""],
+  ["donation-t7", "donation", "Bağış", "Bilgi başlığı", "text", "IBAN", ""],
+  ["donation-t8", "donation", "Bağış", "Bilgi başlığı", "text", "Açıklama", ""],
+  ["donation-t9", "donation", "Bağış", "Açıklama (bilgi)", "text", "Lütfen havale açıklamasına **\"bağış\"** yazınız.", ""],
+  ["contact-t1", "contact", "İletişim", "Küçük üst başlık", "text", "İletişim", ""],
+  ["contact-t2", "contact", "İletişim", "Bölüm başlığı", "text", "Bize ulaşın", ""],
+  ["contact-t3", "contact", "İletişim", "Paragraf", "text", "Üyelik ve derneğimiz hakkında bilgi almak için bizimle iletişime geçebilirsiniz.", ""],
+  ["contact-t4", "contact", "İletişim", "Telefon kutusu başlığı", "text", "Telefonla ulaşın", ""],
+  ["contact-t5", "contact", "İletişim", "Düğme yazısı", "text", "Hemen arayın", ""],
+  ["contact-t6", "contact", "İletişim", "E-posta kutusu başlığı", "text", "E-posta ile ulaşın", ""],
+  ["contact-t7", "contact", "İletişim", "Bilgi başlığı", "text", "Telefon", ""],
+  ["contact-t8", "contact", "İletişim", "Bilgi başlığı", "text", "E-posta", ""],
+  ["contact-t9", "contact", "İletişim", "Bilgi başlığı", "text", "Adres", ""],
+  ["contact-t10", "contact", "İletişim", "Adres (bilgi)", "text", "Atıfbey Mah. Lozan Cad. Dış Kapı No:11 B\nGaziemir / İzmir / Türkiye", ""],
+  ["contact-t11", "contact", "İletişim", "Bilgi başlığı", "text", "Tescil No", ""],
+  ["contact-t12", "contact", "İletişim", "Tescil No (bilgi)", "text", "38-087-085", ""],
+  ["contact-t13", "contact", "İletişim", "Bilgi başlığı", "text", "DERBİS Kütük No", ""],
+  ["contact-t14", "contact", "İletişim", "DERBİS Kütük No (bilgi)", "text", "35-087-085", ""],
+  ["contact-t15", "contact", "İletişim", "Bilgi başlığı", "text", "Vergi Numarası", ""],
+  ["contact-t16", "contact", "İletişim", "Vergi Numarası (bilgi)", "text", "0012725583", ""],
+  ["contact-t17", "contact", "İletişim", "Bilgi başlığı", "text", "Mersis No", ""],
+  ["contact-t18", "contact", "İletişim", "Mersis No (bilgi)", "text", "0001272558300001", ""],
+  ["contact-t19", "contact", "İletişim", "Bilgi başlığı", "text", "Kuruluş tarihi", ""],
+  ["contact-t20", "contact", "İletişim", "Kuruluş tarihi (bilgi)", "text", "23 Aralık 2024", ""],
+  ["footer-g1", "footer", "Alt Bilgi (sayfa sonu)", "Alt bilgideki logo", "img", "", "/assets/logo-dernek-ihmBJWet.jpg"],
+  ["footer-t2", "footer", "Alt Bilgi (sayfa sonu)", "Dernek adı", "text", "1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği", ""],
+  ["footer-t3", "footer", "Alt Bilgi (sayfa sonu)", "Dernek adı altındaki yazı", "text", "Tescil No: 38-087-085 · Kuruluş: 23.12.2024", ""],
+  ["footer-t4", "footer", "Alt Bilgi (sayfa sonu)", "Paragraf", "text", "Havacılık ruhu, kardeşlik bağı ve toplumsal sorumlulukla kurulan derneğimize hoş geldiniz.", ""],
+  ["footer-t5", "footer", "Alt Bilgi (sayfa sonu)", "Paragraf", "text", "Vatan · Kardeşlik · Laiklik · Cumhuriyet · Havacılık · Eğitim", ""],
+  ["footer-t6", "footer", "Alt Bilgi (sayfa sonu)", "Künye başlığı", "text", "Kurumsal Künye", ""],
+  ["footer-t7", "footer", "Alt Bilgi (sayfa sonu)", "Bilgi başlığı", "text", "DERBİS Kütük No", ""],
+  ["footer-t8", "footer", "Alt Bilgi (sayfa sonu)", "DERBİS Kütük No (bilgi)", "text", "35-087-085", ""],
+  ["footer-t9", "footer", "Alt Bilgi (sayfa sonu)", "Bilgi başlığı", "text", "Tescil No", ""],
+  ["footer-t10", "footer", "Alt Bilgi (sayfa sonu)", "Tescil No (bilgi)", "text", "38-087-085", ""],
+  ["footer-t11", "footer", "Alt Bilgi (sayfa sonu)", "Bilgi başlığı", "text", "Vergi No", ""],
+  ["footer-t12", "footer", "Alt Bilgi (sayfa sonu)", "Vergi No (bilgi)", "text", "0012725583", ""],
+  ["footer-t13", "footer", "Alt Bilgi (sayfa sonu)", "Bilgi başlığı", "text", "Mersis No", ""],
+  ["footer-t14", "footer", "Alt Bilgi (sayfa sonu)", "Mersis No (bilgi)", "text", "0001272558300001", ""],
+  ["footer-t15", "footer", "Alt Bilgi (sayfa sonu)", "Paragraf", "text", "**1982havacilar.org.tr** alan adı, 1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği\ntüzel kişiliğine ait resmi ve birincil web sitesidir.", ""],
+  ["footer-t16", "footer", "Alt Bilgi (sayfa sonu)", "Başlık", "text", "Hızlı Erişim", ""],
+  ["footer-t17", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "Ana Sayfa", ""],
+  ["footer-t18", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "Kurumsal Kimlik", ""],
+  ["footer-t19", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "Biz Kimiz", ""],
+  ["footer-t20", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "Faaliyetlerimiz", ""],
+  ["footer-t21", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "Aramızdan Ayrılanlar", ""],
+  ["footer-t22", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "Üyelik", ""],
+  ["footer-t23", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "Dernek Tüzüğü", ""],
+  ["footer-t24", "footer", "Alt Bilgi (sayfa sonu)", "Menü yazısı", "text", "İletişim", ""],
+  ["footer-t25", "footer", "Alt Bilgi (sayfa sonu)", "Başlık", "text", "İletişim", ""],
+  ["footer-t26", "footer", "Alt Bilgi (sayfa sonu)", "Adres", "text", "Atıfbey Mah. Lozan Cad. Dış Kapı No:11 B\nGaziemir / İzmir", ""],
+  ["footer-t27", "footer", "Alt Bilgi (sayfa sonu)", "IBAN satırı", "text", "IBAN: TR97 0006 4000 0013 4560 4835 26", ""],
+  ["footer-t28", "footer", "Alt Bilgi (sayfa sonu)", "IBAN altındaki küçük yazı", "text", "Açıklama: \"bağış\"", ""],
+  ["footer-g29", "footer", "Alt Bilgi (sayfa sonu)", "Atatürk fotoğrafı", "img", "", "/assets/ataturk-971KkGIE.jpg"],
+  ["footer-t30", "footer", "Alt Bilgi (sayfa sonu)", "Fotoğraf altı yazısı", "text", "Mustafa Kemal Atatürk", ""],
+  ["footer-t31", "footer", "Alt Bilgi (sayfa sonu)", "Fotoğraf altı küçük yazı", "text", "1881 – 1938", ""],
+  ["footer-t32", "footer", "Alt Bilgi (sayfa sonu)", "En alttaki telif yazısı", "text", "© 2024-2025 1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği. Tüm hakları saklıdır.", ""],
+  ["footer-t33", "footer", "Alt Bilgi (sayfa sonu)", "En alttaki yazı", "text", "Vatan Sağolsun", ""]
+];
+
+var PAGE_TEXT_SHEET = "Sayfa_Yazilari";
+
+function getPageTextSheet_(ss) {
+  var sh = ss.getSheetByName(PAGE_TEXT_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(PAGE_TEXT_SHEET);
+    sh.appendRow(["Anahtar", "Bölüm", "Alan", "Metin", "Güncellenme"]);
+    sh.getRange("A:D").setNumberFormat("@");
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function getPageFieldMap_() {
+  var map = {};
+  PAGE_FIELDS.forEach(function(f) { map[f[0]] = f; });
+  return map;
+}
+
+/** Panelden değiştirilmiş yazılar: { anahtar: yazı } */
+function getPageTextsMap_(ss) {
+  var sh = ss.getSheetByName(PAGE_TEXT_SHEET);
+  var out = {};
+  if (!sh || sh.getLastRow() <= 1) return out;
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues();
+  vals.forEach(function(r) {
+    var key = String(r[0] || "").trim();
+    var val = String(r[3] == null ? "" : r[3]).trim();
+    if (key && val) out[key] = val;
+  });
+  return out;
+}
+
+/**
+ * Sayfa yazılarını kaydeder. changes = { anahtar: yeni yazı }.
+ * Boş bırakılan ya da sitedeki asıl haline döndürülen alan e-tablodan silinir (site asıl halini gösterir).
+ */
+function savePageTexts(changes, token) {
+  if (!isValidSession_(token)) return authError_();
+  if (!changes || typeof changes !== "object") return JSON.stringify({ status: "error", message: "Kaydedilecek değişiklik yok." });
+
+  return withLock_(function() {
+    var ss = getSpreadsheet();
+    var sh = getPageTextSheet_(ss);
+    var fields = getPageFieldMap_();
+    var data = sh.getDataRange().getValues();
+    var rowOf = {};
+    for (var i = 1; i < data.length; i++) {
+      var k = String(data[i][0] || "").trim();
+      if (k) rowOf[k] = i + 1;
+    }
+
+    // Önce kontrol: hatalı bir alan varsa hiçbir şey yazılmaz
+    var clean = {};
+    var problems = [];
+    Object.keys(changes).forEach(function(key) {
+      var f = fields[key];
+      if (!f) return;
+      var val = String(changes[key] == null ? "" : changes[key]).replace(/\r\n?/g, "\n").trim();
+      if (val.length > 5000) problems.push("\"" + f[3] + "\" çok uzun (en fazla 5000 karakter).");
+      else if (f[4] === "img" && val && !/^https:\/\//i.test(val)) problems.push("Fotoğraf adresi https:// ile başlamalı.");
+      else clean[key] = val;
+    });
+    if (problems.length) return JSON.stringify({ status: "error", message: problems.join(" ") });
+
+    var toDelete = [];
+    Object.keys(clean).forEach(function(key) {
+      var f = fields[key];
+      var val = clean[key];
+      var isDefault = !val || (f[4] !== "img" && val === f[5]);
+      if (isDefault) {
+        if (rowOf[key]) toDelete.push(rowOf[key]);
+        return;
+      }
+      var row = rowOf[key];
+      if (!row) { row = sh.getLastRow() + 1; rowOf[key] = row; }
+      var rng = sh.getRange(row, 1, 1, 4);
+      rng.setNumberFormat("@");
+      rng.setValues([[key, f[2], f[3], val]]);
+      sh.getRange(row, 5).setValue(new Date());
+    });
+
+    toDelete.sort(function(a, b) { return b - a; }).forEach(function(r) { sh.deleteRow(r); });
+
+    SpreadsheetApp.flush();
+    clearPublicCache_();
+    return JSON.stringify({
+      status: "success",
+      message: "Kaydedildi. Sitede birkaç dakika içinde görünür.",
+      pageTexts: getPageTextsMap_(ss)
+    });
+  });
+}
+
+// =====================================================================
 // SİTEYE GİDEN (HERKESE AÇIK) VERİ
 // =====================================================================
 
@@ -511,6 +761,9 @@ function buildPublicData_(v2) {
     documents: [],
     settings: {}
   };
+
+  // 0. SAYFA YAZILARI (yalnızca panelden değiştirilenler)
+  try { result.pageTexts = getPageTextsMap_(ss); } catch (pe) { result.pageTexts = {}; }
 
   // 1. DUYURULAR
   var shNews = ss.getSheetByName("Duyurular");
@@ -714,12 +967,15 @@ function getAdminFullData(token) {
     management: getSheetRows(ss, "Yonetim_Kurulu"),
     documents: getSheetRows(ss, "Belgeler"),
     settings: getSheetRows(ss, "Genel_Bilgiler"),
-    trash: getSheetRows(ss, "Silinenler")
+    trash: getSheetRows(ss, "Silinenler"),
+    pageTexts: getPageTextsMap_(ss),
+    pageFields: PAGE_FIELDS
   };
 
   return JSON.stringify({
     status: "success",
     data: data,
+    siteUrl: SITE_URL,
     spreadsheetUrl: ss.getUrl()
   });
 }

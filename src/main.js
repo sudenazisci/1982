@@ -4,6 +4,7 @@
 
 // ---- DOM Ready ----
 document.addEventListener('DOMContentLoaded', () => {
+  initPageTexts();
   initNavbar();
   initMobileMenu();
   initHero();
@@ -713,6 +714,11 @@ async function initDynamicActivities() {
     }
   }
 
+  // 3b. SAYFA YAZILARI (panelden değiştirilen yazı ve fotoğraflar)
+  if (result.pageTexts) {
+    updatePageTexts(result.pageTexts);
+  }
+
   // 4. FAALİYETLER
   latestStaticActivityData = {
     managed: result.staticActivitiesManaged === true,
@@ -1391,3 +1397,118 @@ function renderDynamicActivities(items) {
 // Konsol / test erişimi için global referanslar
 window.loadDynamicActivities = initDynamicActivities;
 window.renderDynamicActivities = renderDynamicActivities;
+
+// ==========================================
+// SAYFA YAZILARI (Yönetim panelinden düzenlenen yazı ve fotoğraflar)
+// Panelde hiçbir şey değiştirilmediyse sayfaya dokunulmaz.
+// ==========================================
+const PAGE_TEXTS_CACHE_KEY = '1982_page_texts_v1';
+const pageTextState = new Map();
+const pageImageState = new Map();
+
+function domToMarkup(el) {
+  let out = '';
+  el.childNodes.forEach(node => {
+    if (node.nodeType === 3) {
+      out += node.nodeValue;
+    } else if (node.nodeType === 1) {
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'br') out += '\n';
+      else if (tag === 'strong' || tag === 'b') out += `**${node.textContent.replace(/\s+/g, ' ').trim()}**`;
+      else if (tag !== 'i') out += node.textContent;
+    }
+  });
+  return out.split('\n').map(line => line.replace(/\s+/g, ' ').trim()).join('\n').trim();
+}
+
+function markupToHtml(text) {
+  return escapeHTML(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br />');
+}
+
+function capturePageTextDefaults() {
+  document.querySelectorAll('[data-edit]').forEach(el => {
+    const key = el.getAttribute('data-edit');
+    if (!key) return;
+    const kids = Array.from(el.childNodes);
+    const firstText = kids.findIndex(n => (n.nodeType === 3 && n.nodeValue.trim()) || (n.nodeType === 1 && n.tagName !== 'I'));
+    const iconsBefore = [];
+    const iconsAfter = [];
+    kids.forEach((n, idx) => {
+      if (n.nodeType === 1 && n.tagName === 'I') (firstText === -1 || idx < firstText ? iconsBefore : iconsAfter).push(n);
+    });
+    const markup = domToMarkup(el);
+    if (!pageTextState.has(key)) pageTextState.set(key, []);
+    pageTextState.get(key).push({ el, original: markup, current: markup, iconsBefore, iconsAfter });
+  });
+  document.querySelectorAll('img[data-edit-img]').forEach(img => {
+    const key = img.getAttribute('data-edit-img');
+    if (!pageImageState.has(key)) pageImageState.set(key, []);
+    pageImageState.get(key).push({ img, original: img.getAttribute('src'), current: img.getAttribute('src') });
+  });
+}
+
+function setEditableText(entry, text) {
+  const el = entry.el;
+  if (el.classList.contains('split')) {
+    // Kelime kelime animasyonlu başlıklar
+    const plain = text.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    el.setAttribute('aria-label', plain);
+    el.innerHTML = plain.split(' ')
+      .map((w, i) => `<span class="w" aria-hidden="true" style="--i:${i}">${escapeHTML(w)}</span>`)
+      .join(' ');
+  } else {
+    el.innerHTML = markupToHtml(text);
+    entry.iconsBefore.slice().reverse().forEach(icon => {
+      el.insertBefore(document.createTextNode(' '), el.firstChild);
+      el.insertBefore(icon, el.firstChild);
+    });
+    entry.iconsAfter.forEach(icon => {
+      el.appendChild(document.createTextNode(' '));
+      el.appendChild(icon);
+    });
+  }
+  entry.current = text;
+}
+
+function applyPageTexts(map) {
+  if (!map || typeof map !== 'object') return;
+  pageTextState.forEach((entries, key) => {
+    const value = typeof map[key] === 'string' && map[key].trim() ? map[key].trim() : null;
+    entries.forEach(entry => {
+      const desired = value !== null ? value : entry.original;
+      if (desired !== entry.current) setEditableText(entry, desired);
+    });
+  });
+  pageImageState.forEach((entries, key) => {
+    const raw = typeof map[key] === 'string' ? map[key].trim() : '';
+    const value = /^https:\/\//i.test(raw) ? raw : null;
+    entries.forEach(entry => {
+      const desired = value || entry.original;
+      if (desired !== entry.current) {
+        entry.img.removeAttribute('srcset');
+        entry.img.setAttribute('src', desired);
+        entry.current = desired;
+      }
+    });
+  });
+}
+
+function initPageTexts() {
+  try {
+    capturePageTextDefaults();
+    const cached = localStorage.getItem(PAGE_TEXTS_CACHE_KEY);
+    if (cached) applyPageTexts(JSON.parse(cached));
+  } catch (e) {
+    console.warn('Sayfa yazıları önbelleği okunamadı:', e);
+  }
+}
+
+function updatePageTexts(map) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return;
+  applyPageTexts(map);
+  try {
+    localStorage.setItem(PAGE_TEXTS_CACHE_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
