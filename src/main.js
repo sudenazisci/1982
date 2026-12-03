@@ -4,6 +4,7 @@
 
 // ---- DOM Ready ----
 document.addEventListener('DOMContentLoaded', () => {
+  initCleanHomeUrl();
   initPageTexts();
   initNavbar();
   initMobileMenu();
@@ -243,14 +244,58 @@ function initSmoothScroll() {
             behavior: 'smooth'
           });
 
-          if (window.history && window.history.pushState) {
-            window.history.pushState(null, '', `#${hash}`);
-          }
+          // Adres çubuğunda sade adres kalsın (#bolum ve index.html görünmesin)
+          replaceWithCleanUrl();
         }
       }
     });
   });
 }
+
+// ==========================================
+// SADE ADRES (ana sayfa her zaman www.1982havacilar.org.tr/ olarak görünür)
+// ==========================================
+function cleanPathname() {
+  return window.location.pathname.replace(/\/index\.html$/i, '/');
+}
+
+function replaceWithCleanUrl() {
+  try {
+    const clean = cleanPathname() + window.location.search;
+    if (clean !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.replaceState(window.history.state, '', clean);
+    }
+  } catch (e) { /* eski tarayıcılarda adres olduğu gibi kalır */ }
+}
+
+function initCleanHomeUrl() {
+  const isHome = /(^|\/)(index\.html)?$/i.test(window.location.pathname);
+  if (!isHome) return;
+  const hash = decodeURIComponent(window.location.hash.slice(1));
+  if (!hash && !/index\.html$/i.test(window.location.pathname)) return;
+
+  replaceWithCleanUrl();
+
+  // Başka sayfadan "Biz Kimiz" gibi bir bölüme gelindiyse o bölüme kaydır
+  const target = hash ? document.getElementById(hash) : null;
+  if (!target) return;
+  const scrollToTarget = () => {
+    const nav = document.getElementById('navbar');
+    const offset = (nav ? nav.offsetHeight : 80) + 8;
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - offset, behavior: 'auto' });
+  };
+  requestAnimationFrame(scrollToTarget);
+  window.addEventListener('load', scrollToTarget, { once: true });
+
+  // Duyurular/faaliyetler sonradan yüklenip sayfayı kaydırırsa bölüme yeniden hizala
+  // (ziyaretçi kendisi kaydırmaya başladıysa dokunulmaz)
+  pendingHashScroll = scrollToTarget;
+  const cancel = () => { pendingHashScroll = null; };
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(ev => window.addEventListener(ev, cancel, { once: true, passive: true }));
+  setTimeout(cancel, 8000);
+}
+
+let pendingHashScroll = null;
 
 // ==========================================
 // SCROLL TO TOP BUTTON
@@ -743,6 +788,8 @@ async function initDynamicActivities() {
   if (Array.isArray(result.documents)) {
     applyDynamicDocuments(result.documents);
   }
+
+  if (pendingHashScroll) requestAnimationFrame(pendingHashScroll);
 }
 
 function applyDynamicDocuments(docs) {
@@ -1410,12 +1457,12 @@ function domToMarkup(el) {
   let out = '';
   el.childNodes.forEach(node => {
     if (node.nodeType === 3) {
-      out += node.nodeValue;
+      out += node.nodeValue.replace(/\s+/g, ' ');
     } else if (node.nodeType === 1) {
       const tag = node.tagName.toLowerCase();
       if (tag === 'br') out += '\n';
       else if (tag === 'strong' || tag === 'b') out += `**${node.textContent.replace(/\s+/g, ' ').trim()}**`;
-      else if (tag !== 'i') out += node.textContent;
+      else if (tag !== 'i') out += node.textContent.replace(/\s+/g, ' ');
     }
   });
   return out.split('\n').map(line => line.replace(/\s+/g, ' ').trim()).join('\n').trim();

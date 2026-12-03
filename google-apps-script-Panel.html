@@ -235,7 +235,7 @@
         <div class="panel-head">
           <div class="panel-title">
             <h2><i class="fas fa-pen-to-square" style="color: var(--gold);"></i> Sayfa Yazıları ve Fotoğrafları</h2>
-            <p>Ana sayfadaki yazıları ve fotoğrafları buradan değiştirebilirsiniz. Sitenin tasarımı aynı kalır, sadece yazı ya da fotoğraf değişir.</p>
+            <p>Ana sayfa, Üyelik, Tüzük ve Aramızdan Ayrılanlar sayfalarındaki yazıları ve fotoğrafları buradan değiştirebilirsiniz. Sitenin tasarımı aynı kalır, sadece yazı ya da fotoğraf değişir. Üst menü ve alt bilgi tüm sayfalarda ortaktır; bir kez değiştirmeniz yeterli.</p>
           </div>
           <a id="ptSiteLink" href="https://1982havacilar.org.tr/" target="_blank" class="btn-act" style="text-decoration:none;"><i class="fas fa-up-right-from-square"></i> Bu bölümü sitede aç</a>
         </div>
@@ -1574,8 +1574,11 @@
       });
 
       var link = document.getElementById("ptSiteLink");
-      var anchor = (!q && ptCurrentSection && ptCurrentSection !== "navbar" && ptCurrentSection !== "footer") ? "#" + ptCurrentSection : "";
-      link.href = ptSiteUrl.replace(/\/$/, "") + "/" + anchor;
+      var PAGE_URLS = { uyelik: "membership.html", tuzuk: "bylaws.html", vefat: "departed.html" };
+      var target = "";
+      if (!q && PAGE_URLS[ptCurrentSection]) target = PAGE_URLS[ptCurrentSection];
+      else if (!q && ptCurrentSection && ptCurrentSection !== "navbar" && ptCurrentSection !== "footer") target = "#" + ptCurrentSection;
+      link.href = ptSiteUrl.replace(/\/$/, "") + "/" + target;
 
       if (!fields.length) { list.innerHTML = '<div class="pt-empty">Aradığınız yazı bulunamadı.</div>'; updatePtStatus(); return; }
 
