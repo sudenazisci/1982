@@ -165,6 +165,28 @@
     .pt-savebar { position: sticky; bottom: 0; z-index: 5; background: rgba(248,250,252,0.96); border-top: 1px solid var(--border); padding: 0.9rem 0; margin-top: 1.2rem; display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
     .pt-savebar .pt-status { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
     .pt-empty { padding: 1.5rem; text-align: center; color: var(--muted); background: #fff; border-radius: 10px; border: 1px dashed var(--border); }
+    /* Gelen Kutusu */
+    .nav-badge { margin-left: auto; background: #dc2626; color: #fff; font-size: 0.7rem; font-weight: 800; border-radius: 999px; padding: 1px 7px; display: none; }
+    .nav-item.active .nav-badge { background: var(--navy); color: var(--gold); }
+    .mail-list { list-style: none; }
+    .mail-item { display: flex; gap: 1rem; padding: 0.95rem 1.2rem; border-bottom: 1px solid var(--border); cursor: pointer; align-items: flex-start; }
+    .mail-item:hover { background: #f8fafc; }
+    .mail-item.unread { background: #fffdf6; }
+    .mail-item.unread .mail-subject, .mail-item.unread .mail-from { font-weight: 800; color: var(--navy); }
+    .mail-dot { width: 9px; height: 9px; border-radius: 50%; background: transparent; margin-top: 6px; flex: 0 0 auto; }
+    .mail-item.unread .mail-dot { background: var(--gold); }
+    .mail-main { flex: 1; min-width: 0; }
+    .mail-top { display: flex; justify-content: space-between; gap: 1rem; }
+    .mail-from { font-size: 0.85rem; color: #334155; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mail-date { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+    .mail-subject { font-size: 0.92rem; color: #1e293b; margin-top: 0.15rem; }
+    .mail-snippet { font-size: 0.8rem; color: var(--muted); margin-top: 0.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .thread-msg { border: 1px solid var(--border); border-radius: 10px; padding: 1rem; margin-bottom: 0.9rem; }
+    .thread-msg-head { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.6rem; line-height: 1.5; word-break: break-word; }
+    .thread-msg-head strong { color: var(--navy); }
+    .thread-msg-body { white-space: pre-wrap; font-size: 0.9rem; line-height: 1.55; color: #1e293b; word-break: break-word; max-height: 50vh; overflow-y: auto; }
+    .inbox-setup summary { cursor: pointer; font-weight: 800; }
+    .inbox-setup ol { margin: 0.6rem 0 0 1.2rem; line-height: 1.7; }
   </style>
 </head>
 <body>
@@ -195,6 +217,7 @@
       </div>
       <ul class="nav-tabs">
         <li class="nav-item active" data-tab="news" onclick="switchTab('news')"><i class="fas fa-bullhorn"></i><span>Duyurular & Haberler</span></li>
+        <li class="nav-item" data-tab="inbox" onclick="switchTab('inbox')"><i class="fas fa-inbox"></i><span>Gelen Kutusu</span><span class="nav-badge" id="inboxBadge">0</span></li>
         <li class="nav-item" data-tab="pagetexts" onclick="switchTab('pagetexts')"><i class="fas fa-pen-to-square"></i><span>Sayfa Yazıları & Fotoğraflar</span></li>
         <li class="nav-item" data-tab="activities" onclick="switchTab('activities')"><i class="fas fa-award"></i><span>Faaliyetlerimiz</span></li>
         <li class="nav-item" data-tab="departed" onclick="switchTab('departed')"><i class="fas fa-star-and-crescent"></i><span>Aramızdan Ayrılanlar</span></li>
@@ -230,6 +253,38 @@
       </section>
 
       <!-- FAALİYETLER -->
+      <!-- GELEN KUTUSU -->
+      <section id="tab-inbox" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-inbox" style="color: var(--gold);"></i> Gelen Kutusu</h2>
+            <p><span id="inboxAddrText">bilgi@1982havacilar.org.tr</span> adresine gelen e-postaları buradan okuyup yanıtlayabilirsiniz.</p>
+          </div>
+          <button class="btn-create" onclick="loadInbox(0)"><i class="fas fa-rotate"></i> Yenile</button>
+        </div>
+        <div class="search-filter-bar">
+          <label style="display:flex;gap:0.5rem;align-items:center;font-size:0.85rem;font-weight:600;color:#334155;cursor:pointer;">
+            <input type="checkbox" id="inboxOnlyUnread" onchange="loadInbox(0)"> Yalnızca okunmamışlar
+          </label>
+        </div>
+        <div id="inboxMailError" class="info-box red" style="display:none;"></div>
+        <div class="data-table-card"><ul class="mail-list" id="inboxMailList"><li style="padding:2rem;text-align:center;color:var(--muted);">Gelen kutusu açıldığında yüklenecek.</li></ul></div>
+        <div style="text-align:center;margin-top:1rem;"><button type="button" class="btn-act" id="btnInboxMore" style="display:none;" onclick="loadInbox(inboxState.next)">Daha eski e-postalar</button></div>
+        <div class="info-box blue inbox-setup" style="margin-top:1.2rem;">
+          <div id="inboxOwnerLine"><i class="fas fa-circle-info"></i> Panel, bu sistemin kurulu olduğu Google hesabının Gmail kutusunu okur.</div>
+          <details style="margin-top:0.6rem;">
+            <summary>E-postalar burada görünmüyorsa: kurulum adımları</summary>
+            <ol>
+              <li><b>bilgi@1982havacilar.org.tr</b> hesabıyla <a href="https://mail.google.com/" target="_blank">Gmail</a>'e girin.</li>
+              <li>Sağ üstteki dişli → <b>Tüm ayarları görüntüle</b> → <b>Yönlendirme ve POP/IMAP</b> sekmesi.</li>
+              <li><b>Yönlendirme adresi ekle</b>'ye basın ve <b id="inboxOwnerInStep">bu sistemin Gmail adresini</b> yazın. O adrese gelen onay kodunu girin.</li>
+              <li><b>Gelen postanın bir kopyasını ... adresine yönlendir</b> seçeneğini işaretleyin, yanındaki kutuda <b>“Gmail'in kopyasını Gelen Kutusu'nda tut”</b> seçili olsun. <b>Değişiklikleri kaydet</b>'e basın.</li>
+              <li>Bundan sonra bilgi@ adresine gelen her e-posta burada da görünür. (Eski e-postalar yönlendirilmez.)</li>
+            </ol>
+          </details>
+        </div>
+      </section>
+
       <!-- SAYFA YAZILARI -->
       <section id="tab-pagetexts" class="tab-pane" style="display: none;">
         <div class="panel-head">
@@ -400,6 +455,21 @@
   </div>
 
   <!-- SİLME ONAY MODALI -->
+  <!-- E-POSTA OKUMA MODALI -->
+  <div class="modal-overlay" id="modalThread">
+    <div class="modal-card">
+      <div class="modal-header"><h3 id="threadSubject"><i class="fas fa-envelope-open"></i> E-posta</h3><button class="modal-close" onclick="closeModal('modalThread')">&times;</button></div>
+      <div id="threadBody"><p style="color:var(--muted)">Yükleniyor...</p></div>
+      <div class="form-group" style="margin-top:1rem;"><label>Yanıt yaz</label><textarea id="threadReply" class="form-control" rows="5" placeholder="Yanıtınızı yazın..."></textarea><small style="color:#64748b" id="threadReplyHint"></small></div>
+      <div class="modal-footer" style="flex-wrap:wrap;">
+        <a id="threadGmailLink" href="#" target="_blank" class="btn-act" style="text-decoration:none;"><i class="fas fa-up-right-from-square"></i> Gmail'de Aç</a>
+        <button type="button" class="btn-act" onclick="threadAction('unread')"><i class="fas fa-envelope"></i> Okunmadı Yap</button>
+        <button type="button" class="btn-act" onclick="threadAction('archive')"><i class="fas fa-box-archive"></i> Arşivle</button>
+        <button type="button" class="btn-save" id="btnThreadReply" onclick="sendThreadReply()"><i class="fas fa-reply"></i> Yanıtı Gönder</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="modalConfirmDelete" style="z-index: 20000;">
     <div class="modal-card" style="max-width: 460px; padding: 1.8rem;">
       <div class="modal-header" style="margin-bottom: 1rem;">
@@ -565,7 +635,7 @@
     // ---------------------------------------------------------------
     // Sunucu çağrısı (oturum kontrolü dahil)
     // ---------------------------------------------------------------
-    function callServer(fnName, args, onSuccess, onFail) {
+    function callServer(fnName, args, onSuccess, onFail, silent) {
       var runner = google.script.run
         .withSuccessHandler(function(resStr) {
           var res;
@@ -577,10 +647,10 @@
             return;
           }
           if (res.status === "success") { if (onSuccess) onSuccess(res); }
-          else { showToast("Hata: " + (res.message || "Bilinmeyen hata"), "error"); if (onFail) onFail(res); }
+          else { if (!silent) showToast("Hata: " + (res.message || "Bilinmeyen hata"), "error"); if (onFail) onFail(res); }
         })
         .withFailureHandler(function(err) {
-          showToast("Bağlantı hatası: " + (err && err.message ? err.message : err), "error");
+          if (!silent) showToast("Bağlantı hatası: " + (err && err.message ? err.message : err), "error");
           if (onFail) onFail({ status: "error", message: String(err) });
         });
       runner[fnName].apply(runner, args);
@@ -730,6 +800,7 @@
       document.querySelectorAll(".nav-item").forEach(function(i) { i.classList.toggle("active", i.getAttribute("data-tab") === tabId); });
       var pane = document.getElementById("tab-" + tabId);
       if (pane) pane.style.display = "block";
+      if (tabId === "inbox" && !inboxState.loaded) loadInbox(0);
     }
 
     function loadAllAdminData() {
@@ -741,6 +812,8 @@
         renderAllTables();
         populateSettingsForm();
         showToast("Veriler hazır! ✓", "success");
+        // Okunmamış e-posta sayısını menüde göster (sessizce)
+        callServer("getInboxThreads", [currentToken, 0, true], function(r) { inboxState.unread = r.unreadTotal || 0; refreshInboxBadge(); applyInboxInfo(r); }, function() {}, true);
       });
     }
     function renderTableByKey(tableName) {
@@ -1711,6 +1784,114 @@
     window.addEventListener("beforeunload", function(e) {
       if (Object.keys(ptEdits).length) { e.preventDefault(); e.returnValue = ""; }
     });
+
+    // ---------------------------------------------------------------
+    // GELEN KUTUSU (bilgi@ e-postaları)
+    // ---------------------------------------------------------------
+    var inboxState = { loaded: false, loading: false, next: 0, threads: [], currentThread: null, unread: 0 };
+
+    function refreshInboxBadge() {
+      var b = document.getElementById("inboxBadge");
+      if (!b) return;
+      var n = inboxState.unread || 0;
+      b.textContent = n > 99 ? "99+" : String(n);
+      b.style.display = n ? "inline-block" : "none";
+    }
+    function applyInboxInfo(res) {
+      if (res.inboxAddress) document.getElementById("inboxAddrText").textContent = res.inboxAddress;
+      if (res.ownerEmail) {
+        var same = res.inboxAddress && res.ownerEmail === res.inboxAddress;
+        document.getElementById("inboxOwnerLine").innerHTML = '<i class="fas fa-circle-info"></i> Panel <b>' + escapeHtml(res.ownerEmail) + '</b> Gmail hesabını okuyor' +
+          (same ? '.' : ' ve bu hesaba gelen <b>' + escapeHtml(res.inboxAddress || "bilgi@") + '</b> e-postalarını listeliyor.');
+        document.getElementById("inboxOwnerInStep").textContent = res.ownerEmail;
+      }
+    }
+    function loadInbox(start, quiet) {
+      if (inboxState.loading) return;
+      var list = document.getElementById("inboxMailList");
+      var errBox = document.getElementById("inboxMailError");
+      var onlyUnread = document.getElementById("inboxOnlyUnread").checked;
+      if (!start && !quiet) list.innerHTML = '<li style="padding:2rem;text-align:center;color:var(--muted);"><i class="fas fa-spinner fa-spin"></i> E-postalar yükleniyor...</li>';
+      inboxState.loading = true;
+      callServer("getInboxThreads", [currentToken, start || 0, onlyUnread], function(res) {
+        inboxState.loading = false;
+        errBox.style.display = "none";
+        inboxState.loaded = true;
+        inboxState.unread = res.unreadTotal || 0;
+        refreshInboxBadge();
+        applyInboxInfo(res);
+        inboxState.canSendAsInbox = !!res.canSendAsInbox;
+        inboxState.threads = start ? inboxState.threads.concat(res.threads) : res.threads;
+        inboxState.next = (res.start || 0) + res.threads.length;
+        document.getElementById("btnInboxMore").style.display = res.hasMore ? "inline-flex" : "none";
+        renderInboxList();
+      }, function(res) {
+        inboxState.loading = false;
+        if (res) applyInboxInfo(res);
+        errBox.innerHTML = '<i class="fas fa-triangle-exclamation"></i> ' + escapeHtml((res && res.message) || "E-postalar yüklenemedi.");
+        errBox.style.display = "block";
+        if (!start) list.innerHTML = '<li style="padding:2rem;text-align:center;color:var(--muted);">E-postalar şu an gösterilemiyor.</li>';
+      }, true);
+    }
+    function renderInboxList() {
+      var list = document.getElementById("inboxMailList");
+      if (!inboxState.threads.length) {
+        list.innerHTML = '<li style="padding:2rem;text-align:center;color:var(--muted);">' + (document.getElementById("inboxOnlyUnread").checked ? "Okunmamış e-posta yok." : "Henüz bilgi@ adresine gelmiş e-posta görünmüyor. Aşağıdaki kurulum adımlarına bakın.") + '</li>';
+        return;
+      }
+      list.innerHTML = inboxState.threads.map(function(t, i) {
+        return '<li class="mail-item' + (t.unread ? ' unread' : '') + '" onclick="openThread(' + i + ')">' +
+          '<span class="mail-dot"></span><div class="mail-main">' +
+          '<div class="mail-top"><span class="mail-from">' + escapeHtml(t.from) + (t.count > 1 ? ' <span style="color:var(--muted);font-weight:600;">(' + t.count + ')</span>' : '') + '</span><span class="mail-date">' + escapeHtml(t.date) + '</span></div>' +
+          '<div class="mail-subject">' + escapeHtml(t.subject) + '</div>' +
+          '<div class="mail-snippet">' + escapeHtml(t.snippet) + '</div>' +
+          '</div></li>';
+      }).join("");
+    }
+    function openThread(i) {
+      var t = inboxState.threads[i];
+      if (!t) return;
+      inboxState.currentThread = t;
+      document.getElementById("threadSubject").innerHTML = '<i class="fas fa-envelope-open"></i> ' + escapeHtml(t.subject);
+      document.getElementById("threadBody").innerHTML = '<p style="color:var(--muted)"><i class="fas fa-spinner fa-spin"></i> Yükleniyor...</p>';
+      document.getElementById("threadReply").value = "";
+      document.getElementById("threadGmailLink").href = t.link;
+      document.getElementById("threadReplyHint").textContent = "";
+      setButtonBusy("btnThreadReply", false);
+      document.getElementById("modalThread").style.display = "flex";
+      callServer("getInboxThread", [currentToken, t.id], function(res) {
+        if (t.unread) { t.unread = false; inboxState.unread = Math.max(0, (inboxState.unread || 1) - 1); refreshInboxBadge(); renderInboxList(); }
+        document.getElementById("threadReplyHint").textContent = res.canSendAsInbox
+          ? "Yanıt " + (res.inboxAddress || "bilgi@") + " adresinden gönderilir."
+          : "Not: Yanıt bu sistemin Gmail adresinden gider; karşı taraf yanıtlarsa cevabı " + (res.inboxAddress || "bilgi@") + " adresine gelir.";
+        document.getElementById("threadBody").innerHTML = res.messages.map(function(m) {
+          return '<div class="thread-msg"><div class="thread-msg-head"><strong>' + escapeHtml(m.from) + '</strong><br>Kime: ' + escapeHtml(m.to) + (m.cc ? '<br>Bilgi: ' + escapeHtml(m.cc) : '') + '<br>' + escapeHtml(m.date) +
+            (m.attachments && m.attachments.length ? '<br><i class="fas fa-paperclip"></i> ' + escapeHtml(m.attachments.join(", ")) + ' (ekleri “Gmail\'de Aç” ile görebilirsiniz)' : '') +
+            '</div><div class="thread-msg-body">' + escapeHtml(m.body) + '</div></div>';
+        }).join("");
+      });
+    }
+    function sendThreadReply() {
+      var t = inboxState.currentThread; if (!t) return;
+      var body = document.getElementById("threadReply").value.trim();
+      if (!body) { showToast("Lütfen yanıt yazın.", "error"); return; }
+      if (!confirm("Yanıt gönderilsin mi?")) return;
+      setButtonBusy("btnThreadReply", true, null, "Gönderiliyor...");
+      callServer("replyInboxThread", [currentToken, t.id, body], function(res) {
+        setButtonBusy("btnThreadReply", false);
+        showToast(res.message || "Yanıt gönderildi ✓", "success");
+        closeModal("modalThread");
+        loadInbox(0);
+      }, function() { setButtonBusy("btnThreadReply", false); });
+    }
+    function threadAction(state) {
+      var t = inboxState.currentThread; if (!t) return;
+      callServer("setInboxThreadState", [currentToken, t.id, state], function() {
+        showToast(state === "archive" ? "Arşivlendi ✓" : "Okunmadı olarak işaretlendi ✓", "success");
+        closeModal("modalThread");
+        loadInbox(0);
+      });
+    }
 
     var toastTimer = null;
     function showToast(msg, type) {

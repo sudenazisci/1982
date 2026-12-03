@@ -10,6 +10,7 @@
  *  - v5.1: Kayıtlar panelde oklarla sıralanır; silinen kayıtlar "Silinenler" sayfasından geri alınabilir
  *  - v5.2: Sitedeki yazı ve fotoğraflar "Sayfa Yazıları" sekmesinden düzenlenir (Sayfa_Yazilari sayfası)
  *  - v5.3: Üyelik, Tüzük ve Aramızdan Ayrılanlar sayfaları da eklendi
+ *  - v5.4: Gelen Kutusu: bilgi@ adresine gelen e-postalar panelde okunur ve yanıtlanır (Gmail)
  *
  * Panelin ekranı "Panel.html" dosyasındadır (Apps Script'te ayrı bir HTML dosyası).
  */
@@ -1450,6 +1451,201 @@ function uploadAdminFiles(files, token) {
     return JSON.stringify({ status: "error", message: "Dosyalar Drive'a yüklenemedi. " + errors.join("; ") });
   }
   return JSON.stringify({ status: "success", urls: uploadedUrls, warnings: errors });
+}
+
+// =====================================================================
+// GELEN KUTUSU — bilgi@ adresine gelen e-postalar (Gmail, ücretsiz, sunucusuz)
+// =====================================================================
+// Çalışma şekli: Bu Apps Script, sahibi olan Google hesabının Gmail kutusunu okur.
+// bilgi@1982havacilar.org.tr (Google Workspace) hesabında "Yönlendirme" açılarak
+// gelen e-postaların bir kopyası bu hesaba gönderilir. Panel, bu kutuda bilgi@
+// adresine gelmiş yazışmaları listeler. bilgi@ hesabının kendisi bu projenin
+// sahibiyse yönlendirmeye gerek yoktur; o zaman tüm gelen kutusu listelenir.
+
+var DEFAULT_INBOX_ADDRESS = "bilgi@1982havacilar.org.tr";
+
+var inboxAddressMemo_ = null;
+function getInboxAddress_() {
+  if (inboxAddressMemo_) return inboxAddressMemo_;
+  inboxAddressMemo_ = DEFAULT_INBOX_ADDRESS;
+  try {
+    var sheet = getSpreadsheet().getSheetByName("Genel_Bilgiler");
+    if (sheet && sheet.getLastRow() > 1) {
+      var vals = sheet.getDataRange().getValues();
+      for (var i = 1; i < vals.length; i++) {
+        if (String(vals[i][0] || "").trim() === "email" && String(vals[i][1] || "").indexOf("@") > 0) {
+          inboxAddressMemo_ = String(vals[i][1]).trim().toLowerCase();
+          break;
+        }
+      }
+    }
+  } catch (e) {}
+  return inboxAddressMemo_;
+}
+
+var ownerEmailMemo_ = null;
+function getOwnerEmail_() {
+  if (ownerEmailMemo_ === null) {
+    try { ownerEmailMemo_ = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { ownerEmailMemo_ = ""; }
+  }
+  return ownerEmailMemo_;
+}
+
+function getInboxQuery_() {
+  var address = getInboxAddress_();
+  var base = (getOwnerEmail_() === address)
+    ? "-in:sent -in:drafts"
+    : "(to:" + address + " OR cc:" + address + " OR deliveredto:" + address + ")";
+  return base + " -in:spam -in:trash";
+}
+
+function gmailLink_(threadId) {
+  var owner = getOwnerEmail_();
+  return "https://mail.google.com/mail/" + (owner ? "?authuser=" + encodeURIComponent(owner) : "u/0/") + "#all/" + threadId;
+}
+
+function getSendAsAlias_() {
+  try {
+    var wanted = getInboxAddress_();
+    if (getOwnerEmail_() === wanted) return wanted;
+    var aliases = GmailApp.getAliases().map(function(a) { return String(a).toLowerCase(); });
+    return aliases.indexOf(wanted) !== -1 ? wanted : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function inboxError_(err) {
+  var msg = String(err && err.message ? err.message : err);
+  if (/permission|izin|authoriz|yetki/i.test(msg)) {
+    msg = "Apps Script'e henüz Gmail izni verilmemiş. Apps Script düzenleyicisinde \"gelenKutusunuBagla\" işlevini bir kez çalıştırıp izin verin, sonra yeni sürüm olarak dağıtın.";
+  }
+  return JSON.stringify({ status: "error", message: msg, ownerEmail: getOwnerEmail_(), inboxAddress: getInboxAddress_() });
+}
+
+function getInboxThreads(token, start, onlyUnread) {
+  if (!isValidSession_(token)) return authError_();
+  try {
+    var query = getInboxQuery_();
+    var begin = Math.max(0, parseInt(start, 10) || 0);
+    var threads = GmailApp.search(query + (onlyUnread ? " is:unread" : ""), begin, 25);
+    var list = threads.map(function(t) {
+      var msgs = t.getMessages();
+      var first = msgs[0];
+      var last = msgs[msgs.length - 1];
+      return {
+        id: t.getId(),
+        subject: t.getFirstMessageSubject() || "(Konu yok)",
+        from: first.getFrom(),
+        date: Utilities.formatDate(t.getLastMessageDate(), "GMT+3", "dd.MM.yyyy HH:mm"),
+        count: t.getMessageCount(),
+        unread: t.isUnread(),
+        snippet: String(last.getPlainBody() || "").replace(/\s+/g, " ").trim().slice(0, 180),
+        link: gmailLink_(t.getId())
+      };
+    });
+    return JSON.stringify({
+      status: "success",
+      threads: list,
+      start: begin,
+      hasMore: threads.length === 25,
+      unreadTotal: GmailApp.search(query + " is:unread", 0, 100).length,
+      ownerEmail: getOwnerEmail_(),
+      inboxAddress: getInboxAddress_(),
+      canSendAsInbox: getSendAsAlias_() !== ""
+    });
+  } catch (err) {
+    return inboxError_(err);
+  }
+}
+
+function getInboxThread(token, threadId) {
+  if (!isValidSession_(token)) return authError_();
+  try {
+    var thread = GmailApp.getThreadById(threadId);
+    if (!thread) return JSON.stringify({ status: "error", message: "E-posta bulunamadı." });
+    var messages = thread.getMessages().map(function(m) {
+      return {
+        from: m.getFrom(),
+        to: m.getTo(),
+        cc: m.getCc(),
+        date: Utilities.formatDate(m.getDate(), "GMT+3", "dd.MM.yyyy HH:mm"),
+        subject: m.getSubject(),
+        body: String(m.getPlainBody() || "").slice(0, 20000),
+        attachments: m.getAttachments({ includeInlineImages: false }).map(function(a) { return a.getName(); })
+      };
+    });
+    if (thread.isUnread()) thread.markRead();
+    return JSON.stringify({
+      status: "success",
+      id: thread.getId(),
+      subject: thread.getFirstMessageSubject(),
+      messages: messages,
+      link: gmailLink_(thread.getId()),
+      canSendAsInbox: getSendAsAlias_() !== "",
+      inboxAddress: getInboxAddress_()
+    });
+  } catch (err) {
+    return inboxError_(err);
+  }
+}
+
+function replyInboxThread(token, threadId, body) {
+  if (!isValidSession_(token)) return authError_();
+  body = String(body || "").trim();
+  if (!body) return JSON.stringify({ status: "error", message: "Yanıt metni boş olamaz." });
+  try {
+    var thread = GmailApp.getThreadById(threadId);
+    if (!thread) return JSON.stringify({ status: "error", message: "E-posta bulunamadı." });
+    var msgs = thread.getMessages();
+    // Dernekten giden değil, en son gelen mesaja yanıt ver
+    var owner = getOwnerEmail_();
+    var target = msgs[msgs.length - 1];
+    for (var i = msgs.length - 1; i >= 0; i--) {
+      if (String(msgs[i].getFrom()).toLowerCase().indexOf(owner) === -1 &&
+          String(msgs[i].getFrom()).toLowerCase().indexOf(getInboxAddress_()) === -1) { target = msgs[i]; break; }
+    }
+    var opts = { name: "1982 Havacılar Derneği" };
+    var alias = getSendAsAlias_();
+    if (alias && alias !== owner) opts.from = alias;
+    if (!alias) opts.replyTo = getInboxAddress_();
+    target.reply(body, opts);
+    return JSON.stringify({ status: "success", message: alias ? ("Yanıt " + alias + " adresinden gönderildi.") : "Yanıt gönderildi." });
+  } catch (err) {
+    return inboxError_(err);
+  }
+}
+
+function setInboxThreadState(token, threadId, state) {
+  if (!isValidSession_(token)) return authError_();
+  try {
+    var thread = GmailApp.getThreadById(threadId);
+    if (!thread) return JSON.stringify({ status: "error", message: "E-posta bulunamadı." });
+    if (state === "read") thread.markRead();
+    else if (state === "unread") thread.markUnread();
+    else if (state === "archive") thread.moveToArchive();
+    else return JSON.stringify({ status: "error", message: "Geçersiz işlem." });
+    return JSON.stringify({ status: "success" });
+  } catch (err) {
+    return inboxError_(err);
+  }
+}
+
+/**
+ * GELEN KUTUSU KURULUMU: Apps Script düzenleyicisinde bu işlevi bir kez seçip "Çalıştır"a basın.
+ * Google, Gmail'i okuma izni ister; izin verin. Sonra "Yürütme günlüğü"nde hangi hesabın
+ * okunduğunu ve kaç e-posta bulunduğunu görürsünüz.
+ */
+function gelenKutusunuBagla() {
+  var owner = getOwnerEmail_();
+  var address = getInboxAddress_();
+  var count = GmailApp.search(getInboxQuery_(), 0, 50).length;
+  Logger.log("Panel bu Gmail hesabını okuyor: " + owner);
+  Logger.log("Listelenecek adres: " + address);
+  Logger.log("Bulunan yazışma (ilk 50 içinde): " + count);
+  if (owner !== address && count === 0) {
+    Logger.log("Henüz e-posta yok. " + address + " hesabında Gmail > Ayarlar > Yönlendirme ve POP/IMAP bölümünden " + owner + " adresine yönlendirme açın.");
+  }
 }
 
 // =====================================================================
