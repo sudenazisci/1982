@@ -415,28 +415,33 @@
 
   noResult.style.display = 'none';
 
+  // Telefonda tablo kart düzenine geçer; her hücre başlığını data-label ile gösterir
+  const labels = Array.from(document.querySelectorAll('#depTable thead th')).map(th => th.textContent.trim());
+  const lab = (n) => (labels[n] || '').replace(/"/g, '&quot;');
+  const emptyCls = (v) => (!v || v === '-') ? ' dep-empty' : '';
+
   tbody.innerHTML = data.map((r, i) => {
     const rowClass = r.sehit
       ? 'dep-row dep-row-sehit'
       : (i % 2 === 0 ? 'dep-row dep-row-even' : 'dep-row dep-row-odd');
 
     const noteCell = r.sehit
-      ? `<td class="dep-td dep-td-sehit">
+      ? `<td class="dep-td dep-td-sehit" data-label="${lab(6)}">
            <span class="dep-sehit-badge">
              <i class="fas fa-star-and-crescent"></i> ŞEHİT
            </span>
          </td>`
-      : `<td class="dep-td">${r.note || '-'}</td>`;
+      : `<td class="dep-td dep-td-note${emptyCls(r.note)}" data-label="${lab(6)}">${r.note || '-'}</td>`;
 
     return `
       <tr class="${rowClass}">
       
-        <td class="dep-td">${r.name || '-'}</td>
-        <td class="dep-td dep-td-surname">${r.surname || '-'}</td>
-        <td class="dep-td dep-td-sicil">${r.sicil || '-'}</td>
-        <td class="dep-td">${r.left || '-'}</td>
-        <td class="dep-td">${r.died || '-'}</td>
-        <td class="dep-td dep-td-burial">${r.burial || '-'}</td>
+        <td class="dep-td dep-td-name" data-label="${lab(0)}">${r.name || '-'}</td>
+        <td class="dep-td dep-td-surname" data-label="${lab(1)}">${r.surname || '-'}</td>
+        <td class="dep-td dep-td-sicil${emptyCls(r.sicil)}" data-label="${lab(2)}">${r.sicil || '-'}</td>
+        <td class="dep-td dep-td-left${emptyCls(r.left)}" data-label="${lab(3)}">${r.left || '-'}</td>
+        <td class="dep-td dep-td-died${emptyCls(r.died)}" data-label="${lab(4)}">${r.died || '-'}</td>
+        <td class="dep-td dep-td-burial${emptyCls(r.burial)}" data-label="${lab(5)}">${r.burial || '-'}</td>
         ${noteCell}
       </tr>
     `;

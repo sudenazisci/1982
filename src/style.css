@@ -4755,13 +4755,30 @@ body {
     grid-template-columns: 1fr;
   }
 
+  /* Telefonda Atatürk portresi küçük: solda fotoğraf, sağında bayrak ve isim */
   .foot-ata {
     grid-column: auto;
     grid-row: auto;
     justify-self: center;
     width: 100%;
-    max-width: 300px;
+    max-width: 280px;
     order: -1;
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 12px;
+  }
+
+  .foot-ata figcaption {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    gap: 8px;
+  }
+
+  .foot-frame::after {
+    inset: 5px;
   }
 
   .call-card {
@@ -8431,6 +8448,108 @@ body .page-hero {
   padding: 0.25rem 0.65rem;
   border-radius: 50px;
   white-space: nowrap;
+}
+
+/* Telefon: vefat listesi tablo yerine kart düzeninde, tüm bilgiler sağa kaymadan görünür */
+@media (max-width: 640px) {
+  .dep-table-wrap {
+    overflow: visible;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .dep-table,
+  .dep-table tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dep-table thead {
+    display: none;
+  }
+
+  .dep-table .dep-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 0.35rem;
+    row-gap: 0.2rem;
+    align-items: baseline;
+    background: #fff;
+    border: 1px solid rgba(13, 27, 42, 0.08);
+    border-left: 3px solid var(--navy);
+    border-radius: var(--radius-sm);
+    padding: 0.7rem 0.85rem;
+    margin-bottom: 0.55rem;
+    box-shadow: 0 1px 6px rgba(13, 27, 42, 0.05);
+  }
+
+  .dep-table .dep-row-sehit {
+    border-left-color: #8b1a1a;
+  }
+
+  .dep-table .dep-td {
+    display: block;
+    padding: 0;
+    border: 0;
+    font-size: 0.82rem;
+  }
+
+  .dep-table .dep-td-name,
+  .dep-table .dep-td-surname {
+    font-size: 0.95rem;
+  }
+
+  .dep-table .dep-td-name {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: 500;
+  }
+
+  .dep-table .dep-td-surname {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dep-table .dep-td-sicil {
+    grid-column: 3;
+    grid-row: 1;
+    font-size: 0.75rem;
+    text-align: right;
+  }
+
+  .dep-table .dep-td-left,
+  .dep-table .dep-td-died,
+  .dep-table .dep-td-burial,
+  .dep-table .dep-td-note,
+  .dep-table .dep-td-sehit {
+    grid-column: 1 / -1;
+    max-width: none;
+    text-align: left;
+    color: var(--gray-700);
+  }
+
+  .dep-table .dep-td-left {
+    margin-top: 0.25rem;
+  }
+
+  .dep-table .dep-td[data-label]:not(.dep-td-name):not(.dep-td-surname):not(.dep-td-sicil)::before {
+    content: attr(data-label) ': ';
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--gray-500);
+  }
+
+  .dep-table .dep-empty {
+    display: none;
+  }
+
+  .dep-table .dep-td-sicil.dep-empty {
+    display: block;
+    visibility: hidden;
+  }
 }
 
 /* Sonuç yok */
