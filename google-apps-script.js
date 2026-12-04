@@ -11,6 +11,7 @@
  *  - v5.2: Sitedeki yazı ve fotoğraflar "Sayfa Yazıları" sekmesinden düzenlenir (Sayfa_Yazilari sayfası)
  *  - v5.3: Üyelik, Tüzük ve Aramızdan Ayrılanlar sayfaları da eklendi
  *  - v5.4: Gelen Kutusu: bilgi@ adresine gelen e-postalar panelde okunur ve yanıtlanır (Gmail)
+ *  - v5.5: Faaliyete yalnızca video bağlantısı eklenebilir (YouTube, Vimeo, Google Drive, Facebook); başlık/fotoğraf zorunlu değil
  *
  * Panelin ekranı "Panel.html" dosyasındadır (Apps Script'te ayrı bir HTML dosyası).
  */
@@ -897,7 +898,7 @@ function buildPublicData_(v2) {
         });
         continue;
       }
-      if (!String(ra[cTitle] || "").trim()) continue;
+      if (!String(ra[cTitle] || "").trim() && !String(ra[cVideo] || "").trim() && !String(ra[cPhotos] || "").trim()) continue;
       if (isDraftStatus_(ra[cStatus])) continue;
       result.activities.push({
         id: ra[cId],

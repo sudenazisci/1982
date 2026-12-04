@@ -988,18 +988,90 @@ function applyDynamicManagement(mgmtList) {
   }
 }
 
-function getYoutubeEmbedUrl(rawUrl) {
-  if (!rawUrl) return '';
-  if (typeof rawUrl === 'object' && rawUrl.embedUrl) return rawUrl.embedUrl;
-  const str = String(rawUrl).trim();
-  if (!str) return '';
-  if (str.includes('youtube.com/embed/')) return str;
+/**
+ * Video bağlantısını tanır ve sitede gömülebilecek adrese çevirir.
+ * Desteklenen: YouTube (watch, youtu.be, shorts, live, embed, mobil, oynatma listesi),
+ * Vimeo, Google Drive ve Facebook videoları. Gömme kodu (<iframe ...>) yapıştırılırsa içindeki adres alınır.
+ * Tanınmazsa null döner.
+ */
+function parseVideoLink(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object' && raw.embedUrl) return { provider: raw.provider || '', embedUrl: raw.embedUrl };
+  var str = String(raw).trim();
+  if (!str) return null;
+  var iframeSrc = str.match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i);
+  if (iframeSrc) str = iframeSrc[1];
+  str = str.replace(/&amp;/g, '&');
+  if (/^\/\//.test(str)) str = 'https:' + str;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(str)) str = 'https://' + str;
+  var u;
+  try { u = new URL(str); } catch (e) { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  var host = u.hostname.toLowerCase().replace(/^(www|m|music|mobile)\./, '');
+  var parts = u.pathname.split('/').filter(Boolean);
+  var q = function(k) { return u.searchParams.get(k) || ''; };
+  var ytId = /^[A-Za-z0-9_-]{11}$/;
 
-  const match = str.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  if (match && match[1]) {
-    return `https://www.youtube.com/embed/${match[1]}`;
+  if (host === 'youtu.be' || host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    var id = '';
+    if (host === 'youtu.be') id = parts[0] || '';
+    else if (q('v')) id = q('v');
+    else if (parts.length >= 2 && /^(embed|shorts|live|v|e)$/.test(parts[0])) id = parts[1];
+    var list = q('list');
+    var params = [];
+    var t = q('start') || q('t');
+    var secs = 0;
+    if (t) {
+      if (/^\d+$/.test(t)) secs = parseInt(t, 10);
+      else {
+        var hms = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+        if (hms) secs = (parseInt(hms[1] || 0, 10) * 3600) + (parseInt(hms[2] || 0, 10) * 60) + parseInt(hms[3] || 0, 10);
+      }
+    }
+    if (secs > 0) params.push('start=' + secs);
+    if (ytId.test(id)) {
+      return { provider: 'YouTube', embedUrl: 'https://www.youtube.com/embed/' + id + (params.length ? '?' + params.join('&') : '') };
+    }
+    if (id === 'videoseries' || (list && /^[A-Za-z0-9_-]+$/.test(list))) {
+      if (list && /^[A-Za-z0-9_-]+$/.test(list)) return { provider: 'YouTube', embedUrl: 'https://www.youtube.com/embed/videoseries?list=' + list };
+    }
+    return null;
   }
-  return '';
+
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    var vid = '', hash = q('h');
+    for (var i = 0; i < parts.length; i++) {
+      if (/^\d{5,}$/.test(parts[i])) {
+        vid = parts[i];
+        if (!hash && parts[i + 1] && /^[0-9a-f]{6,}$/i.test(parts[i + 1])) hash = parts[i + 1];
+        break;
+      }
+    }
+    if (!vid) return null;
+    return { provider: 'Vimeo', embedUrl: 'https://player.vimeo.com/video/' + vid + (hash ? '?h=' + encodeURIComponent(hash) : '') };
+  }
+
+  if (host === 'drive.google.com' || host === 'docs.google.com') {
+    var fid = '';
+    var di = parts.indexOf('d');
+    if (parts[0] === 'file' && di === 1 && parts[2]) fid = parts[2];
+    else if (q('id')) fid = q('id');
+    if (!/^[A-Za-z0-9_-]{10,}$/.test(fid)) return null;
+    return { provider: 'Google Drive', embedUrl: 'https://drive.google.com/file/d/' + fid + '/preview' };
+  }
+
+  if (host === 'facebook.com' || host === 'fb.watch') {
+    if (parts[0] === 'plugins' && q('href')) return { provider: 'Facebook', embedUrl: 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(q('href')) + '&show_text=false' };
+    var looksVideo = host === 'fb.watch' || /(videos|watch|reel|share)/.test(u.pathname) || q('v');
+    if (!looksVideo) return null;
+    return { provider: 'Facebook', embedUrl: 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(u.href) + '&show_text=false' };
+  }
+  return null;
+}
+
+function getYoutubeEmbedUrl(rawUrl) {
+  const v = parseVideoLink(rawUrl);
+  return v ? v.embedUrl : '';
 }
 
 function renderPhotosHtml(photos, safeCaption, safeTitle) {
