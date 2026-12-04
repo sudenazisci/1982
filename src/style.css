@@ -3472,8 +3472,10 @@ figcaption {
   box-shadow: 0 0 0 3px var(--gold-light);
 }
 
+/* Yönetim bölümü: üstte Faaliyetler'in kremiyle başlar, altta Tarihçemiz'in zeminine yumuşakça erir
+   (önceki açık mavi zemin krem bölümlerle sert çizgi oluşturuyordu) */
 #management {
-  background: linear-gradient(180deg, var(--paper) 0%, #eef3f8 15%, #e9eef4 35%, #e9eef4 100%);
+  background: linear-gradient(180deg, var(--paper) 0%, #f3efe6 45%, #faf7f0 100%);
 }
 
 #management .section-title {
@@ -8846,7 +8848,8 @@ body .page-hero {
    Sitenin genel diliyle: krem zemin, ince çizgiler, pirinç rengi etiketler
    ========================================== */
 .kk-section {
-  background: var(--paper);
+  /* Üst ve alttaki bölümlerin zemin rengiyle başlayıp biter, arada çizgi oluşmaz */
+  background: linear-gradient(180deg, #faf8f3 0%, var(--paper) 30%, var(--paper) 70%, #faf8f3 100%);
   padding: 2.25rem 0;
 }
 
