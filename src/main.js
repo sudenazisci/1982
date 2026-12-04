@@ -605,7 +605,24 @@ function initImageLightbox() {
 // ==========================================
 // ACTIVITY GALLERY SLIDERS
 // ==========================================
+// Telefonda uzun faaliyet açıklamaları birkaç satırla kısaltılır (CSS line-clamp);
+// kısaltılan kartlara "Devamını oku" etiketi eklenir, dokununca tam metin büyük görselde okunur.
+function markClampedCaptions(container = document) {
+  container.querySelectorAll('.act-gallery-item figcaption').forEach(cap => {
+    const item = cap.closest('.act-gallery-item');
+    if (item) item.classList.toggle('is-clamped', cap.scrollHeight > cap.clientHeight + 2);
+  });
+}
+
+let clampTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(clampTimer);
+  clampTimer = setTimeout(() => markClampedCaptions(), 150);
+});
+window.addEventListener('load', () => markClampedCaptions());
+
 function initActivitySliders(container = document) {
+  requestAnimationFrame(() => markClampedCaptions(container));
   const sliderWraps = container.querySelectorAll('.act-slider-wrap');
   sliderWraps.forEach(wrap => {
     const track = wrap.querySelector('.act-slider-track');
