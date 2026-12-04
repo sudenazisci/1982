@@ -502,6 +502,7 @@
       <div class="form-group"><label>Kapak Görseli (bilgisayarından seç)</label><input type="hidden" id="newsCover"><input type="file" id="newsCoverFile" class="form-control" accept="image/*" onchange="renderNewsImagePreview()"></div>
       <div class="form-group"><label>Fotoğraflar (birden fazla seçebilirsiniz)</label><input type="file" id="newsImageFiles" class="form-control" accept="image/*" multiple onchange="renderNewsImagePreview()"><small style="color:#64748b">Fotoğraflar otomatik küçültülüp hızlıca yüklenir. Altın çerçeveli olan kapak görselidir.</small></div>
       <div id="newsImagePreview" style="display:flex;gap:8px;overflow-x:auto;padding:6px 0;max-height:115px;"></div>
+      <div class="form-group"><label>Video Bağlantısı (isteğe bağlı)</label><input type="text" id="newsVideo" class="form-control" placeholder="https://www.youtube.com/watch?v=... veya https://youtu.be/..." oninput="renderVideoHint('newsVideo','newsVideoHint')"><small id="newsVideoHint" style="color:#64748b;display:block;margin-top:4px"></small></div>
       <input type="hidden" id="newsGalleryUrls" value="[]">
       <input type="hidden" id="newsOrder">
       <div class="form-grid-2">
@@ -899,6 +900,8 @@
       document.getElementById("newsOrder").value = "";
       renderNewsImagePreview();
       document.getElementById("newsStatus").value = "Yayınlandı";
+      document.getElementById("newsVideo").value = "";
+      renderVideoHint("newsVideo", "newsVideoHint");
       setButtonBusy("btnSaveNews", false);
       setEditorHtml(newsQuillEditor, "newsQuill", "");
       document.getElementById("modalNews").style.display = "flex";
@@ -923,6 +926,8 @@
       document.getElementById("newsOrder").value = item["Sıra"] || "";
       renderNewsImagePreview();
       document.getElementById("newsStatus").value = isPublished(item["Durum"]) ? "Yayınlandı" : "Taslak";
+      document.getElementById("newsVideo").value = item["Video"] || "";
+      renderVideoHint("newsVideo", "newsVideoHint");
       setButtonBusy("btnSaveNews", false);
       setEditorHtml(newsQuillEditor, "newsQuill", item["İçerik"] || "");
       document.getElementById("modalNews").style.display = "flex";
@@ -964,6 +969,8 @@
       if (isSavingRecord) return;
       var title = document.getElementById("newsTitle").value.trim();
       if (!title) { showToast("Lütfen duyuru başlığını giriniz.", "error"); return; }
+      var newsVideoRaw = document.getElementById("newsVideo").value.trim();
+      if (newsVideoRaw && !parseVideoLink(newsVideoRaw)) { showToast("Video bağlantısı tanınmadı. YouTube, Vimeo, Google Drive veya Facebook'taki videonun bağlantısını yapıştırın.", "error"); return; }
       isSavingRecord = true;
       setButtonBusy("btnSaveNews", true);
       var galleryFiles = Array.prototype.slice.call(document.getElementById("newsImageFiles").files || []);
@@ -985,7 +992,8 @@
           "İçerik": getEditorHtml(newsQuillEditor, "newsQuill"),
           "Ana Sayfada Göster": document.getElementById("newsShowHome").value || "Evet",
           "Sıra": resolveOrder("Duyurular", document.getElementById("newsId").value, ""),
-          "Durum": document.getElementById("newsStatus").value || "Yayınlandı"
+          "Durum": document.getElementById("newsStatus").value || "Yayınlandı",
+          "Video": newsVideoRaw
         };
         sendSaveRequest("Duyurular", payload, "modalNews", "btnSaveNews");
       }, function() { isSavingRecord = false; setButtonBusy("btnSaveNews", false); });
@@ -1221,14 +1229,16 @@
       }
       return null;
     }
-    function renderActVideoHint() {
-      var el = document.getElementById("actVideoHint"); if (!el) return;
-      var raw = document.getElementById("actVideo").value.trim();
-      if (!raw) { el.style.color = "#64748b"; el.textContent = "YouTube, Vimeo, Google Drive veya Facebook video bağlantısını yapıştırın. Yalnızca video ekleyecekseniz fotoğraf ve başlık gerekmez."; return; }
+    var VIDEO_HINT_DEFAULT = "YouTube, Vimeo, Google Drive veya Facebook video bağlantısını yapıştırın.";
+    function renderVideoHint(inputId, hintId, extra) {
+      var el = document.getElementById(hintId); if (!el) return;
+      var raw = document.getElementById(inputId).value.trim();
+      if (!raw) { el.style.color = "#64748b"; el.textContent = VIDEO_HINT_DEFAULT + (extra || ""); return; }
       var v = parseVideoLink(raw);
       if (v) { el.style.color = "#15803d"; el.textContent = "✓ " + v.provider + " videosu tanındı, sitede oynatılabilir şekilde görünecek." + (v.provider === "Google Drive" ? " (Drive'da dosyanın paylaşımı \"Bağlantıya sahip olan herkes\" olmalı.)" : ""); }
       else { el.style.color = "#b91c1c"; el.textContent = "Bu bağlantı tanınmadı. YouTube, Vimeo, Google Drive veya Facebook video bağlantısı olmalı."; }
     }
+    function renderActVideoHint() { renderVideoHint("actVideo", "actVideoHint", " Yalnızca video ekleyecekseniz fotoğraf ve başlık gerekmez."); }
     function saveActivityRecord() {
       if (isSavingRecord) return;
       var title = document.getElementById("actTitle").value.trim();

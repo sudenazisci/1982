@@ -11,14 +11,14 @@
  *  - v5.2: Sitedeki yazı ve fotoğraflar "Sayfa Yazıları" sekmesinden düzenlenir (Sayfa_Yazilari sayfası)
  *  - v5.3: Üyelik, Tüzük ve Aramızdan Ayrılanlar sayfaları da eklendi
  *  - v5.4: Gelen Kutusu: bilgi@ adresine gelen e-postalar panelde okunur ve yanıtlanır (Gmail)
- *  - v5.5: Faaliyete yalnızca video bağlantısı eklenebilir (YouTube, Vimeo, Google Drive, Facebook); başlık/fotoğraf zorunlu değil
+ *  - v5.5: Faaliyete ve duyuruya video bağlantısı eklenebilir (YouTube, Vimeo, Google Drive, Facebook); faaliyette başlık/fotoğraf zorunlu değil
  *
  * Panelin ekranı "Panel.html" dosyasındadır (Apps Script'te ayrı bir HTML dosyası).
  */
 
 var SPREADSHEET_NAME = "1982 Havacılar Web Sitesi İçerik Yönetimi";
 var DRIVE_FOLDER_NAME = "1982 Havacılar Web Belgeleri";
-var SCHEMA_VERSION = "v5.2";
+var SCHEMA_VERSION = "v5.5";
 var SITE_URL = "https://1982havacilar.org.tr";
 var SESSION_SECONDS = 6 * 60 * 60;       // 6 saat
 var PUBLIC_CACHE_SECONDS = 120;          // site verisi 2 dk önbellekte tutulur
@@ -216,7 +216,7 @@ function initAllSheets(ss) {
   // 1. DUYURULAR
   var shNews = ss.getSheetByName("Duyurular") || ss.insertSheet("Duyurular");
   if (shNews.getLastRow() === 0) {
-    shNews.appendRow(["ID", "Başlık", "Kategori", "Tarih", "Kapak Görseli", "Görseller", "İçerik", "Ana Sayfada Göster", "Sıra", "Durum", "Güncellenme"]);
+    shNews.appendRow(["ID", "Başlık", "Kategori", "Tarih", "Kapak Görseli", "Görseller", "İçerik", "Ana Sayfada Göster", "Sıra", "Durum", "Güncellenme", "Video"]);
     shNews.appendRow([
       "duyuru_1", "Olağan Genel Kurul Toplantısı İlanı", "Genel Kurul", "2025-01-15", "", "[]",
       "<p>Derneğimizin Olağan Genel Kurul Toplantısı tüzüğümüz uyarınca dernek merkezimizde gerçekleştirilecektir. Tüm üyelerimizin katılımını önemle rica ederiz.</p>",
@@ -231,6 +231,7 @@ function initAllSheets(ss) {
       shNews.getRange(1, afterCol + 1).setValue("Görseller");
     }
   }
+  ensureColumns_(shNews, ["Video"]);
 
   // 2. FAALİYETLER
   var shActs = ss.getSheetByName("Faaliyetler") || ss.insertSheet("Faaliyetler");
@@ -838,10 +839,12 @@ function buildPublicData_(v2) {
     var nHome = headerIndex_(nh, ["Ana Sayfada Göster"], 7);
     var nOrder = headerIndex_(nh, ["Sıra"], 8);
     var nStatus = headerIndex_(nh, ["Durum", "Yayın Durumu", "Status"], 9);
+    var nVideo = headerIndex_(nh, ["Video", "Video Bağlantısı"], -1);
 
     for (var i = 1; i < dNews.length; i++) {
       var r = dNews[i];
-      if (!String(r[nTitle] || "").trim()) continue;
+      var newsVideo = nVideo >= 0 ? String(r[nVideo] || "").trim() : "";
+      if (!String(r[nTitle] || "").trim() && !newsVideo) continue;
       if (isDraftStatus_(r[nStatus])) continue;
       var rawHome = normTr(r[nHome]);
       result.news.push({
@@ -853,6 +856,7 @@ function buildPublicData_(v2) {
         coverImage: r[nCover],
         images: parseImageList(r[nGallery]),
         content: r[nContent],
+        video: newsVideo,
         showOnHome: (rawHome !== "hayir" && rawHome !== "no" && rawHome !== "false"),
         order: parseInt(r[nOrder], 10) || (i * 10)
       });

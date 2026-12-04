@@ -567,9 +567,25 @@ function initImageLightbox() {
   const lightboxCaption = document.getElementById('lightboxCaption');
   const closeBtn = document.getElementById('lightboxClose');
 
-  function openLightbox(src, caption) {
+  function openLightbox(src, caption, videoUrl) {
     if (!lightboxImg) return;
-    lightboxImg.src = src;
+    const content = lightbox.querySelector('.lightbox-content');
+    let videoBox = lightbox.querySelector('.lightbox-video');
+    if (videoUrl) {
+      if (!videoBox) {
+        videoBox = document.createElement('div');
+        videoBox.className = 'lightbox-video';
+        content.insertBefore(videoBox, lightboxImg);
+      }
+      videoBox.innerHTML = `<iframe src="${escapeHTML(withAutoplay(videoUrl))}" title="${escapeHTML(caption || 'Video')}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+      videoBox.style.display = '';
+      lightboxImg.style.display = 'none';
+      lightboxImg.removeAttribute('src');
+    } else {
+      if (videoBox) { videoBox.innerHTML = ''; videoBox.style.display = 'none'; }
+      lightboxImg.style.display = '';
+    }
+    if (!videoUrl) lightboxImg.src = src;
     lightboxImg.alt = caption || 'Büyütülmüş Görsel';
     if (lightboxCaption) lightboxCaption.textContent = caption || '';
     lightbox.classList.add('active');
@@ -578,6 +594,8 @@ function initImageLightbox() {
 
   function closeLightbox() {
     lightbox.classList.remove('active');
+    const videoBox = lightbox.querySelector('.lightbox-video');
+    if (videoBox) videoBox.innerHTML = ''; // video kapanınca sesi de kesilsin
     document.body.style.overflow = '';
   }
 
@@ -585,6 +603,11 @@ function initImageLightbox() {
   document.addEventListener('click', (e) => {
     const trigger = e.target.closest('.lightbox-trigger');
     if (!trigger) return;
+    const video = trigger.getAttribute('data-video');
+    if (video) {
+      openLightbox('', trigger.getAttribute('data-caption') || trigger.querySelector('figcaption')?.textContent?.trim(), video);
+      return;
+    }
     const img = trigger.querySelector('img');
     const src = trigger.getAttribute('data-full') || img?.currentSrc || img?.src;
     const caption = trigger.getAttribute('data-caption') || img?.alt || trigger.querySelector('figcaption')?.textContent?.trim();
@@ -869,6 +892,8 @@ function renderDynamicNews(newsItems) {
           </div>
           <span style="font-size: 0.78rem; color: #94a3b8; font-weight: 600;">1982 Mezunu Havacılar Derneği</span>
         </div>
+        <div class="news-slider${homeNews.length > 1 ? ' has-many' : ''}">
+        ${homeNews.length > 1 ? '<button type="button" class="news-arrow prev" aria-label="Önceki duyuru"><i class="fas fa-chevron-left"></i></button>' : ''}
         <div class="news-list" style="display: flex; flex-direction: column; gap: 1.2rem;">
           ${homeNews.map(n => {
             const allImgs = [];
@@ -879,13 +904,21 @@ function renderDynamicNews(newsItems) {
                 if (trimmed && !allImgs.includes(trimmed)) allImgs.push(trimmed);
               });
             }
-            const galleryHtml = allImgs.length ? `
+            const newsVideo = parseVideoLink(n.video);
+            const videoThumb = newsVideo ? getVideoThumbUrl(newsVideo.embedUrl) : '';
+            const videoItemHtml = newsVideo ? `
+                  <figure class="news-photo-item news-video-item lightbox-trigger" data-video="${escapeHTML(newsVideo.embedUrl)}" data-caption="${escapeHTML(n.title || '')}" role="button" tabindex="0" aria-label="${escapeHTML(n.title || 'Video')} – videoyu oynat">
+                    ${videoThumb ? `<img src="${escapeHTML(videoThumb)}" alt="${escapeHTML(n.title || 'Video')}" loading="lazy" onerror="this.remove()" />` : ''}
+                    <span class="act-play" aria-hidden="true"><i class="fas fa-play"></i></span>
+                  </figure>` : '';
+            const galleryHtml = (allImgs.length || newsVideo) ? `
               <div class="news-photo-strip" style="display: flex; gap: 0.75rem; overflow-x: auto; padding: 0.85rem 0 0.25rem; margin-top: 0.6rem;">
                 ${allImgs.map((imgUrl, idx) => `
                   <figure class="news-photo-item lightbox-trigger" data-full="${escapeHTML(imgUrl)}" data-caption="${escapeHTML(n.title)}${allImgs.length > 1 ? ` (${idx + 1}/${allImgs.length})` : ''}" style="flex: 0 0 auto; margin: 0; cursor: zoom-in; border-radius: 8px; overflow: hidden; border: 1px solid rgba(201,168,76,0.35); background: rgba(0,0,0,0.2);">
                     <img src="${escapeHTML(imgUrl)}" alt="${escapeHTML(n.title)}" loading="lazy" style="display: block; width: ${allImgs.length === 1 ? '220px' : '150px'}; height: 120px; object-fit: cover;" />
                   </figure>
                 `).join('')}
+                ${videoItemHtml}
               </div>
             ` : '';
 
@@ -904,10 +937,44 @@ function renderDynamicNews(newsItems) {
             `;
           }).join('')}
         </div>
+        ${homeNews.length > 1 ? '<button type="button" class="news-arrow next" aria-label="Sonraki duyuru"><i class="fas fa-chevron-right"></i></button>' : ''}
+        </div>
+        ${homeNews.length > 1 ? `<div class="news-dots">${homeNews.map((_, i) => `<button type="button" class="news-dot${i === 0 ? ' active' : ''}" aria-label="${i + 1}. duyuru"></button>`).join('')}</div>` : ''}
       </div>
     </section>
   `;
+  initNewsSlider(newsWrap);
 }
+
+// Ana sayfada birden fazla duyuru varsa yan yana kayar; oklar ve noktalarla ilerletilir
+function initNewsSlider(root) {
+  const slider = root.querySelector('.news-slider.has-many');
+  if (!slider) return;
+  const track = slider.querySelector('.news-list');
+  const cards = Array.from(track.querySelectorAll('.news-card'));
+  const prev = slider.querySelector('.news-arrow.prev');
+  const next = slider.querySelector('.news-arrow.next');
+  const dots = Array.from(root.querySelectorAll('.news-dot'));
+  const current = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+  const go = (i) => {
+    const idx = Math.max(0, Math.min(cards.length - 1, i));
+    track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
+  };
+  const update = () => {
+    const i = current();
+    prev.disabled = i <= 0;
+    next.disabled = i >= cards.length - 1;
+    dots.forEach((d, di) => d.classList.toggle('active', di === i));
+  };
+  prev.addEventListener('click', () => go(current() - 1));
+  next.addEventListener('click', () => go(current() + 1));
+  dots.forEach((d, di) => d.addEventListener('click', () => go(di)));
+  let t;
+  track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(update, 60); }, { passive: true });
+  window.addEventListener('resize', () => go(current()));
+  update();
+}
+
 
 function applyDynamicSettings(settings) {
   if (settings.iban) {
@@ -1113,6 +1180,57 @@ function renderPhotosHtml(photos, safeCaption, safeTitle) {
     `;
   }
 }
+
+function withAutoplay(embedUrl) {
+  if (!/youtube\.com\/embed|player\.vimeo\.com/.test(embedUrl)) return embedUrl;
+  return embedUrl + (embedUrl.includes('?') ? '&' : '?') + 'autoplay=1';
+}
+
+function getVideoThumbUrl(embedUrl) {
+  const yt = String(embedUrl).match(/youtube\.com\/embed\/([A-Za-z0-9_-]{11})/);
+  if (yt) return `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`;
+  const drive = String(embedUrl).match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
+  if (drive) return `https://drive.google.com/thumbnail?id=${drive[1]}&sz=w800`;
+  return '';
+}
+
+/**
+ * Video, fotoğraf kartlarıyla aynı boyutta bir kart olarak gösterilir;
+ * tıklanınca büyük pencerede oynatılır.
+ */
+function createVideoCard(rawVideo, title, captionText, order) {
+  const v = parseVideoLink(rawVideo);
+  if (!v) return null;
+  const thumb = getVideoThumbUrl(v.embedUrl);
+  const icon = v.provider === 'Vimeo' ? 'fab fa-vimeo-v' : v.provider === 'Facebook' ? 'fab fa-facebook-f' : v.provider === 'Google Drive' ? 'fab fa-google-drive' : 'fab fa-youtube';
+  const fig = document.createElement('figure');
+  fig.className = 'act-gallery-item lightbox-trigger act-video-item';
+  fig.setAttribute('data-dynamic-act', 'true');
+  fig.setAttribute('data-video', v.embedUrl);
+  fig.setAttribute('data-caption', `${title || ''}${captionText ? (title ? ' – ' : '') + captionText : ''}`);
+  fig.setAttribute('role', 'button');
+  fig.setAttribute('tabindex', '0');
+  fig.setAttribute('aria-label', `${title || 'Video'} – videoyu oynat`);
+  if (order !== undefined) fig.dataset.order = String(order);
+  fig.innerHTML = `
+    <div class="act-img-box act-video-thumb${thumb ? '' : ' no-thumb'}">
+      ${thumb ? `<img src="${escapeHTML(thumb)}" alt="${escapeHTML(title || 'Video')}" loading="lazy" onerror="this.parentNode.classList.add('no-thumb');this.remove()" />` : ''}
+      <span class="act-video-provider"><i class="${icon}"></i></span>
+      <span class="act-play" aria-hidden="true"><i class="fas fa-play"></i></span>
+    </div>
+    ${(title || captionText) ? `<figcaption>${title ? `<strong>${escapeHTML(title)}</strong>` : ''}${captionText ? escapeHTML(captionText) : ''}</figcaption>` : ''}
+  `;
+  return fig;
+}
+
+// Klavyeyle de oynatılabilsin (Enter / Boşluk)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest && e.target.closest('.act-video-item, .news-video-item');
+  if (!card) return;
+  e.preventDefault();
+  card.click();
+});
 
 function renderVideoHtml(video, safeTitle) {
   const embedUrl = getYoutubeEmbedUrl(video);
@@ -1332,12 +1450,8 @@ function updateStaticFigure(s, rec) {
     anchor = extra;
   });
 
-  if (rec.video && getYoutubeEmbedUrl(rec.video)) {
-    const videoWrap = document.createElement('div');
-    videoWrap.setAttribute('data-dynamic-act', 'true');
-    videoWrap.innerHTML = renderVideoHtml(rec.video, escapeHTML(rec.title || ''));
-    s.block.appendChild(videoWrap);
-  }
+  const videoCard = rec.video ? createVideoCard(rec.video, rec.title || '', '', (Number(rec.order) || 0) + 0.999) : null;
+  if (videoCard) anchor.insertAdjacentElement('afterend', videoCard);
 
   s.modified = changed;
 }
@@ -1461,7 +1575,7 @@ function renderDynamicActivities(items) {
     const targetBlock = findCategoryBlock(item.category);
 
     if (targetBlock) {
-      if (photos.length > 0) {
+      if (photos.length > 0 || embedUrl) {
         // Seçilen kategorinin mevcut galeri/slider sırasının yanına doğrudan fotoğraf kartlarını ekle
         const gallery = getOrCreateCategoryGallery(targetBlock);
         const fullCaptionAttr = `${item.title || ''}${fullDescText ? ' – ' + fullDescText : ''}`;
@@ -1480,6 +1594,11 @@ function renderDynamicActivities(items) {
           `;
           gallery.appendChild(fig);
         });
+        // Video, fotoğraflarla aynı boyutta bir kart olarak hemen yanlarına gelir
+        const videoCard = embedUrl
+          ? createVideoCard(item.video, item.title || '', photos.length ? '' : fullDescText, (Number(item.order) || 0) + 0.999)
+          : null;
+        if (videoCard) gallery.appendChild(videoCard);
       } else if (fullDescText || safeRichDesc) {
         // Fotoğrafsız metin faaliyeti eklendiyse kategorinin altına açıklama kutusu olarak ekle
         const noteBox = document.createElement('div');
@@ -1491,13 +1610,6 @@ function renderDynamicActivities(items) {
           ${safeRichDesc ? `<div class="act-block-desc rich-content">${safeRichDesc}</div>` : ''}
         `;
         targetBlock.appendChild(noteBox);
-      }
-
-      if (embedUrl) {
-        const videoWrap = document.createElement('div');
-        videoWrap.setAttribute('data-dynamic-act', 'true');
-        videoWrap.innerHTML = renderVideoHtml(item.video, safeTitle);
-        targetBlock.appendChild(videoWrap);
       }
     } else if (fallbackContainer) {
       const blockEl = document.createElement('div');
