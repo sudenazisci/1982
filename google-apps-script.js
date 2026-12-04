@@ -11,6 +11,7 @@
  *  - v5.2: Sitedeki yazı ve fotoğraflar "Sayfa Yazıları" sekmesinden düzenlenir (Sayfa_Yazilari sayfası)
  *  - v5.3: Üyelik, Tüzük ve Aramızdan Ayrılanlar sayfaları da eklendi
  *  - v5.4: Gelen Kutusu: bilgi@ adresine gelen e-postalar panelde okunur ve yanıtlanır (Gmail)
+ *  - v5.6: Gelen Kutusu yeni e-postaları panel açıkken kendiliğinden fark eder (menüde sayı, sekme başlığında sayı, "Yeni" etiketi)
  *  - v5.5: Faaliyete ve duyuruya video bağlantısı eklenebilir (YouTube, Vimeo, Google Drive, Facebook); faaliyette başlık/fotoğraf zorunlu değil
  *
  * Panelin ekranı "Panel.html" dosyasındadır (Apps Script'te ayrı bir HTML dosyası).
@@ -1558,6 +1559,23 @@ function getInboxThreads(token, start, onlyUnread) {
       ownerEmail: getOwnerEmail_(),
       inboxAddress: getInboxAddress_(),
       canSendAsInbox: getSendAsAlias_() !== ""
+    });
+  } catch (err) {
+    return inboxError_(err);
+  }
+}
+
+/** Panel açıkken her dakika çağrılır: yalnızca okunmamış e-posta sayısı (hafif sorgu). */
+function getInboxUnreadCount(token) {
+  if (!isValidSession_(token)) return authError_();
+  try {
+    var threads = GmailApp.search(getInboxQuery_() + " is:unread", 0, 100);
+    var newest = threads.length ? threads[0] : null;
+    return JSON.stringify({
+      status: "success",
+      unreadTotal: threads.length,
+      newestId: newest ? newest.getId() : "",
+      newestSubject: newest ? (newest.getFirstMessageSubject() || "(Konu yok)") : ""
     });
   } catch (err) {
     return inboxError_(err);

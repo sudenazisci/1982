@@ -167,14 +167,17 @@
     .pt-empty { padding: 1.5rem; text-align: center; color: var(--muted); background: #fff; border-radius: 10px; border: 1px dashed var(--border); }
     /* Gelen Kutusu */
     .nav-badge { margin-left: auto; background: #dc2626; color: #fff; font-size: 0.7rem; font-weight: 800; border-radius: 999px; padding: 1px 7px; display: none; }
-    .nav-item.active .nav-badge { background: var(--navy); color: var(--gold); }
+    .nav-item.active .nav-badge { background: #dc2626; color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.6); }
     .mail-list { list-style: none; }
     .mail-item { display: flex; gap: 1rem; padding: 0.95rem 1.2rem; border-bottom: 1px solid var(--border); cursor: pointer; align-items: flex-start; }
     .mail-item:hover { background: #f8fafc; }
     .mail-item.unread { background: #fffdf6; }
     .mail-item.unread .mail-subject, .mail-item.unread .mail-from { font-weight: 800; color: var(--navy); }
     .mail-dot { width: 9px; height: 9px; border-radius: 50%; background: transparent; margin-top: 6px; flex: 0 0 auto; }
-    .mail-item.unread .mail-dot { background: var(--gold); }
+    .mail-item.unread .mail-dot { background: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,0.15); }
+    .mail-new { display: inline-block; background: #dc2626; color: #fff; font-size: 0.65rem; font-weight: 800; border-radius: 4px; padding: 1px 6px; margin-right: 6px; vertical-align: 1px; letter-spacing: 0.3px; }
+    .nav-badge.pulse { animation: badgePulse 1.2s ease 3; }
+    @keyframes badgePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
     .mail-main { flex: 1; min-width: 0; }
     .mail-top { display: flex; justify-content: space-between; gap: 1rem; }
     .mail-from { font-size: 0.85rem; color: #334155; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -814,7 +817,7 @@
         populateSettingsForm();
         showToast("Veriler hazır! ✓", "success");
         // Okunmamış e-posta sayısını menüde göster (sessizce)
-        callServer("getInboxThreads", [currentToken, 0, true], function(r) { inboxState.unread = r.unreadTotal || 0; refreshInboxBadge(); applyInboxInfo(r); }, function() {}, true);
+        callServer("getInboxThreads", [currentToken, 0, true], function(r) { inboxState.unread = r.unreadTotal || 0; refreshInboxBadge(); applyInboxInfo(r); startInboxWatch(); }, function() {}, true);
       });
     }
     function renderTableByKey(tableName) {
@@ -1899,6 +1902,36 @@
       var n = inboxState.unread || 0;
       b.textContent = n > 99 ? "99+" : String(n);
       b.style.display = n ? "inline-block" : "none";
+      if (!inboxState.baseTitle) inboxState.baseTitle = document.title;
+      document.title = (n ? "(" + n + ") " : "") + inboxState.baseTitle;
+    }
+    // Panel açıkken her dakika yeni e-posta var mı bakılır; varsa menüdeki sayı artar ve kısa bir bildirim çıkar
+    function startInboxWatch() {
+      if (inboxState.watching) return;
+      inboxState.watching = true;
+      setInterval(checkNewMail, 60000);
+      document.addEventListener("visibilitychange", function() { if (!document.hidden) checkNewMail(); });
+    }
+    function checkNewMail() {
+      if (!currentToken || document.hidden || inboxState.checking) return;
+      inboxState.checking = true;
+      callServer("getInboxUnreadCount", [currentToken], function(r) {
+        inboxState.checking = false;
+        var before = inboxState.unread || 0;
+        var n = r.unreadTotal || 0;
+        var isNew = n > before || (n > 0 && r.newestId && inboxState.lastNewestId && r.newestId !== inboxState.lastNewestId);
+        inboxState.lastNewestId = r.newestId || "";
+        inboxState.unread = n;
+        refreshInboxBadge();
+        if (isNew) {
+          var b = document.getElementById("inboxBadge");
+          if (b) { b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse"); }
+          showToast("📩 Yeni e-posta: " + (r.newestSubject || "bilgi@ adresine e-posta geldi"), "info");
+          var tab = document.getElementById("tab-inbox");
+          if (inboxState.loaded && (!tab || tab.classList.contains("active") || tab.style.display !== "none")) loadInbox(0, true);
+          else inboxState.loaded = false;
+        }
+      }, function() { inboxState.checking = false; }, true);
     }
     function applyInboxInfo(res) {
       if (res.inboxAddress) document.getElementById("inboxAddrText").textContent = res.inboxAddress;
@@ -1946,7 +1979,7 @@
         return '<li class="mail-item' + (t.unread ? ' unread' : '') + '" onclick="openThread(' + i + ')">' +
           '<span class="mail-dot"></span><div class="mail-main">' +
           '<div class="mail-top"><span class="mail-from">' + escapeHtml(t.from) + (t.count > 1 ? ' <span style="color:var(--muted);font-weight:600;">(' + t.count + ')</span>' : '') + '</span><span class="mail-date">' + escapeHtml(t.date) + '</span></div>' +
-          '<div class="mail-subject">' + escapeHtml(t.subject) + '</div>' +
+          '<div class="mail-subject">' + (t.unread ? '<span class="mail-new">YENİ</span>' : '') + escapeHtml(t.subject) + '</div>' +
           '<div class="mail-snippet">' + escapeHtml(t.snippet) + '</div>' +
           '</div></li>';
       }).join("");
