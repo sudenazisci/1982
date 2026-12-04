@@ -8486,124 +8486,52 @@ body .page-hero {
   white-space: nowrap;
 }
 
-/* Telefon: vefat listesi kısa satırlar halinde (ad soyad + vefat tarihi);
-   satıra dokununca sicil, ayrılış, defin yeri ve not açılır */
+/* Telefon: vefat listesi bilgisayardaki gibi tablo; tablo kendi kutusunda yana kaydırılır,
+   sayfa taşmaz. Ad sütunu kaydırırken sabit kalır. */
 @media (max-width: 640px) {
-  .dep-table-wrap {
-    overflow: visible;
-    background: #fff;
-  }
-
-  .dep-table,
-  .dep-table tbody {
-    display: block;
+  .dep-list-section .container {
     min-width: 0;
-    width: 100%;
+    max-width: 100%;
   }
 
-  .dep-table thead {
-    display: none;
+  .dep-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
   }
 
-  .dep-table .dep-row {
-    display: grid;
-    grid-template-columns: auto 1fr auto 14px;
-    column-gap: 0.35rem;
-    align-items: baseline;
-    padding: 0.6rem 0.8rem;
-    border-bottom: 1px solid rgba(13, 27, 42, 0.07);
-    cursor: pointer;
-  }
-
-  .dep-table .dep-row::after {
-    content: '\203A';
-    grid-column: 4;
-    grid-row: 1;
-    color: var(--gray-500);
-    font-size: 1rem;
-    line-height: 1;
-    text-align: center;
-    transition: transform 0.2s;
-  }
-
-  .dep-table .dep-row.open::after {
-    transform: rotate(90deg);
-  }
-
-  .dep-table .dep-row-sehit {
-    box-shadow: inset 3px 0 0 #8b1a1a;
-  }
-
-  .dep-table .dep-td {
-    display: none;
-    padding: 0;
-    border: 0;
+  .dep-table {
+    min-width: 720px;
     font-size: 0.8rem;
-    max-width: none;
-    text-align: left;
   }
 
-  .dep-table .dep-td-name,
-  .dep-table .dep-td-surname,
-  .dep-table .dep-td-died {
-    display: block;
-    grid-row: 1;
-    font-size: 0.9rem;
+  .dep-th {
+    padding: 0.7rem 0.6rem;
+    font-size: 0.7rem;
+  }
+
+  .dep-td {
+    padding: 0.55rem 0.6rem;
+  }
+
+  .dep-table .dep-th:first-child,
+  .dep-table .dep-td-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow: 1px 0 0 rgba(13, 27, 42, 0.08);
+  }
+
+  .dep-table .dep-th:first-child {
+    background: var(--navy);
   }
 
   .dep-table .dep-td-name {
-    grid-column: 1;
+    background: inherit;
   }
 
-  .dep-table .dep-td-surname {
-    grid-column: 2;
-  }
-
-  .dep-table .dep-td-died {
-    grid-column: 3;
-    font-size: 0.75rem;
-    color: var(--gray-500);
-    white-space: nowrap;
-  }
-
-  /* Açılan ayrıntılar */
-  .dep-table .dep-row.open .dep-td-sicil,
-  .dep-table .dep-row.open .dep-td-left,
-  .dep-table .dep-row.open .dep-td-burial,
-  .dep-table .dep-row.open .dep-td-note,
-  .dep-table .dep-row.open .dep-td-sehit {
-    display: block;
-    grid-column: 1 / -1;
-    color: var(--gray-700);
-    font-family: inherit;
-  }
-
-  .dep-table .dep-row.open .dep-td-sicil {
-    margin-top: 0.35rem;
-  }
-
-  .dep-table .dep-row.open .dep-td::before {
-    content: attr(data-label) ': ';
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--gray-500);
-  }
-
-  .dep-table .dep-row.open .dep-td-name::before,
-  .dep-table .dep-row.open .dep-td-surname::before,
-  .dep-table .dep-row.open .dep-td-died::before {
-    content: none;
-  }
-
-  .dep-table .dep-row.open .dep-empty {
-    display: none;
-  }
-
-  .dep-table .dep-row.open .dep-td-sehit {
-    padding-top: 0.2rem;
-  }
+  .dep-table .dep-row-even .dep-td-name { background: #fff; }
+  .dep-table .dep-row-odd .dep-td-name { background: #f4f7fb; }
+  .dep-table .dep-row-sehit .dep-td-name { background: #fbf4f4; }
 }
 
 /* Sonuç yok */

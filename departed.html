@@ -387,13 +387,6 @@
       return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
     }
 
-   // Telefonda satıra dokununca ayrıntılar açılır/kapanır
-   document.getElementById('depTableBody')?.addEventListener('click', (e) => {
-     if (!window.matchMedia('(max-width: 640px)').matches) return;
-     const row = e.target.closest('.dep-row');
-     if (row) row.classList.toggle('open');
-   });
-
    function renderTable(data) {
   const tbody = document.getElementById('depTableBody');
   const noResult = document.getElementById('depNoResult');
