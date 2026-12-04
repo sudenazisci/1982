@@ -4750,9 +4750,44 @@ body {
 }
 
 @media (max-width: 640px) {
-  /* Telefonda alt bilgi tek sütun (Atatürk portresi üstte, dernek bilgileri altında) */
+  /* Telefonda alt bilgi: Atatürk ve dernek bilgileri tam genişlik,
+     Hızlı Erişim ile İletişim yan yana; boşluklar daha az */
   .foot-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 26px 18px;
+    padding-top: 36px;
+    padding-bottom: 28px;
+  }
+
+  .foot-brand {
+    grid-column: 1 / -1;
+  }
+
+  .foot-col {
+    font-size: .84rem;
+    min-width: 0;
+  }
+
+  .foot-col h4 {
+    margin-bottom: 10px;
+  }
+
+  .foot-col li {
+    margin-bottom: 5px;
+  }
+
+  .foot-col p {
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .foot-id {
+    margin-bottom: 12px;
+  }
+
+  .foot-logo {
+    width: 64px;
+    height: 64px;
   }
 
   /* Telefonda Atatürk portresi küçük: solda fotoğraf, sağında bayrak ve isim */
@@ -4763,6 +4798,7 @@ body {
     width: 100%;
     max-width: 280px;
     order: -1;
+    grid-column: 1 / -1;
     display: grid;
     grid-template-columns: 96px 1fr;
     align-items: center;
