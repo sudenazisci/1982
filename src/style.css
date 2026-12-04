@@ -7925,6 +7925,12 @@ body .page-hero {
     flex: 0 0 calc((100% - 0.75rem) / 2);
   }
 
+  /* Kart yüksekliği kendi içeriği kadar: açıklaması olmayan kartın altında boşluk kalmaz */
+  .act-gallery,
+  .act-slider-track {
+    align-items: flex-start;
+  }
+
   .act-gallery-item figcaption {
     flex: 0 0 auto;
     text-align: left;
@@ -7932,8 +7938,8 @@ body .page-hero {
     font-size: 0.72rem;
     line-height: 1.4;
     padding: 0.55rem 0.6rem 0.6rem;
-    /* Başlık + yaklaşık 4 satır açıklama; fazlası "Devamını oku" ile açılır */
-    max-height: 8.4rem;
+    /* Başlık + 2 satır açıklama; fazlası "Devamını oku" ile açılır */
+    max-height: 4.75rem;
     overflow: hidden;
   }
 
