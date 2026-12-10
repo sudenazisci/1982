@@ -384,12 +384,12 @@
         <div class="panel-head">
           <div class="panel-title">
             <h2><i class="fas fa-images" style="color: var(--gold);"></i> Hatıra Albümü</h2>
-            <p>Sitedeki <strong>Albüm</strong> sayfasında görünen eski ve yeni fotoğraflar. Her fotoğrafa yıl, başlık, gönderen ve açıklama yazabilirsiniz.</p>
+            <p>Sitedeki <strong>Albüm</strong> sayfasında görünen eski ve yeni fotoğraflar. Her fotoğrafa başlık ve açıklama yazabilirsiniz.</p>
           </div>
           <button class="btn-create" onclick="openAlbumModal()"><i class="fas fa-plus"></i> Fotoğraf Ekle</button>
         </div>
         <div class="search-filter-bar">
-          <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchAlbum" placeholder="Başlık, yıl, gönderen veya açıklamada ara..." oninput="renderAlbumGrid()"></div>
+          <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchAlbum" placeholder="Başlık veya açıklamada ara..." oninput="renderAlbumGrid()"></div>
           <a id="albumSiteLink" href="https://1982havacilar.org.tr/album" target="_blank" class="btn-act" style="text-decoration:none;"><i class="fas fa-up-right-from-square"></i> Albüm sayfasını aç</a>
         </div>
         <p class="order-tip" id="albumCountText"></p>
@@ -623,11 +623,7 @@
       <div class="alb-preview" id="albumPreview"></div>
       <div class="info-box blue" id="albumMultiNote" style="display:none;"></div>
       <div class="form-group"><label>Başlık</label><input type="text" id="albumTitle" class="form-control" maxlength="140" placeholder="Örn: Kışla önünde iki arkadaş"></div>
-      <div class="form-grid-3">
-        <div class="form-group"><label>Yıl</label><input type="text" id="albumYear" class="form-control" maxlength="20" placeholder="Örn: 1981 veya 1980–82"></div>
-        <div class="form-group"><label>Gönderen</label><input type="text" id="albumSender" class="form-control" maxlength="80" placeholder="Örn: Hasan K."></div>
-        <div class="form-group"><label>Yayın Durumu</label><select id="albumStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak (sitede görünmez)</option></select></div>
-      </div>
+      <div class="form-group"><label>Yayın Durumu</label><select id="albumStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak (sitede görünmez)</option></select></div>
       <div class="form-group"><label>Açıklama (isteğe bağlı)</label><textarea id="albumDesc" class="form-control" rows="3" maxlength="1200" placeholder="Karedeki arkadaşların isimleri, yer, kısa bir hatıra..."></textarea></div>
       <div class="alb-progress" id="albumProgress"></div>
       <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalAlbum')">İptal</button><button type="button" class="btn-save" id="btnSaveAlbum" onclick="saveAlbum()"><i class="fas fa-check"></i> Kaydet</button></div>
@@ -1851,7 +1847,7 @@
     function openAlbumModal() {
       resetAlbumForm(false);
       document.getElementById("albumModalTitle").innerHTML = '<i class="fas fa-plus-circle"></i> Albüme Fotoğraf Ekle';
-      ["albumId", "albumPhotoUrl", "albumRatio", "albumOrder", "albumTitle", "albumYear", "albumSender", "albumDesc"].forEach(function(id) { document.getElementById(id).value = ""; });
+      ["albumId", "albumPhotoUrl", "albumRatio", "albumOrder", "albumTitle", "albumDesc"].forEach(function(id) { document.getElementById(id).value = ""; });
       document.getElementById("albumStatus").value = "Yayınlandı";
       document.getElementById("modalAlbum").style.display = "flex";
     }
@@ -1865,8 +1861,6 @@
       document.getElementById("albumRatio").value = "";
       document.getElementById("albumOrder").value = it["Sıra"] || "";
       document.getElementById("albumTitle").value = it["Başlık"] || "";
-      document.getElementById("albumYear").value = it["Yıl"] || "";
-      document.getElementById("albumSender").value = it["Gönderen"] || "";
       document.getElementById("albumDesc").value = it["Açıklama"] || "";
       document.getElementById("albumStatus").value = isPublished(it["Durum"]) ? "Yayınlandı" : "Taslak";
       document.getElementById("albumPreview").innerHTML = it["Fotoğraf"] ? '<img src="' + escapeHtml(albumThumb(it["Fotoğraf"], 400)) + '" alt="" referrerpolicy="no-referrer">' : "";
@@ -1889,7 +1883,7 @@
       });
       var note = document.getElementById("albumMultiNote");
       if (files.length > 1) {
-        note.innerHTML = '<i class="fas fa-circle-info"></i> <strong>' + files.length + ' fotoğraf</strong> seçildi; her biri ayrı kart olarak eklenecek. Aşağıya yazdığınız yıl, gönderen, başlık ve açıklama hepsine yazılır; sonra her birini tek tek düzenleyebilirsiniz.';
+        note.innerHTML = '<i class="fas fa-circle-info"></i> <strong>' + files.length + ' fotoğraf</strong> seçildi; her biri ayrı kart olarak eklenecek. Aşağıya yazdığınız başlık ve açıklama hepsine yazılır; sonra her birini tek tek düzenleyebilirsiniz.';
         note.style.display = "block";
       } else note.style.display = "none";
       document.getElementById("albumDropText").textContent = files.length + " fotoğraf seçildi · değiştirmek için tıklayın";
@@ -1961,8 +1955,6 @@
       var id = document.getElementById("albumId").value;
       var base = {
         "Başlık": document.getElementById("albumTitle").value.trim(),
-        "Yıl": document.getElementById("albumYear").value.trim(),
-        "Gönderen": document.getElementById("albumSender").value.trim(),
         "Açıklama": document.getElementById("albumDesc").value.trim(),
         "Durum": document.getElementById("albumStatus").value
       };
