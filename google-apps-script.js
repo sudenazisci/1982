@@ -20,7 +20,7 @@
 
 var SPREADSHEET_NAME = "1982 Havacılar Web Sitesi İçerik Yönetimi";
 var DRIVE_FOLDER_NAME = "1982 Havacılar Web Belgeleri";
-var SCHEMA_VERSION = "v5.7";
+var SCHEMA_VERSION = "v5.7.1";
 var SITE_URL = "https://1982havacilar.org.tr";
 var SESSION_SECONDS = 6 * 60 * 60;       // 6 saat
 var PUBLIC_CACHE_SECONDS = 120;          // site verisi 2 dk önbellekte tutulur
@@ -1060,7 +1060,7 @@ function getAdminFullData(token) {
     management: getSheetRows(ss, "Yonetim_Kurulu"),
     documents: getSheetRows(ss, "Belgeler"),
     settings: getSheetRows(ss, "Genel_Bilgiler"),
-    album: getSheetRows(ss, ALBUM_SHEET),
+    album: (ensureAlbumSheet_(ss), getSheetRows(ss, ALBUM_SHEET)),
     trash: getSheetRows(ss, "Silinenler"),
     pageTexts: getPageTextsMap_(ss),
     pageFields: PAGE_FIELDS
@@ -1538,6 +1538,33 @@ function seedAlbum_(sheet) {
   props.setProperty("ALBUM_SEEDED", "1");
 }
 
+/**
+ * Album sayfasını hazırlar ve hazır fotoğrafları bir kez ekler. initAllSheets'e bağlı değildir:
+ * site, panel ya da ekleme işlemi hangisi önce çalışırsa çalışsın albüm hazır olur.
+ */
+function ensureAlbumSheet_(ss) {
+  var sheet = ss.getSheetByName(ALBUM_SHEET);
+  var props = PropertiesService.getScriptProperties();
+  if (sheet && sheet.getLastRow() > 0 && props.getProperty("ALBUM_SEEDED") === "1") return sheet;
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try { locked = lock.tryLock(25000); } catch (e) {}
+  try {
+    sheet = ss.getSheetByName(ALBUM_SHEET) || ss.insertSheet(ALBUM_SHEET);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(ALBUM_HEADERS);
+      sheet.getRange("C:C").setNumberFormat("@");
+      sheet.setFrozenRows(1);
+    }
+    ensureColumns_(sheet, ALBUM_HEADERS);
+    if (locked) seedAlbum_(sheet);
+    SpreadsheetApp.flush();
+  } finally {
+    if (locked) { try { lock.releaseLock(); } catch (e2) {} }
+  }
+  return sheet;
+}
+
 function getAlbumUploadFolder_() {
   var props = PropertiesService.getScriptProperties();
   var cachedId = props.getProperty("ALBUM_FOLDER_ID");
@@ -1592,6 +1619,7 @@ function addAlbumPhotos(records, token) {
     cleaned.push(c);
   }
 
+  ensureAlbumSheet_(getSpreadsheet());
   return withLock_(function() {
     var ss = getSpreadsheet();
     var sheet = ss.getSheetByName(ALBUM_SHEET);
@@ -1643,8 +1671,9 @@ function saveAlbumPhoto(record, token) {
 
 function buildAlbumData_() {
   var ss = getSpreadsheet();
-  var out = { status: "success", timestamp: new Date().toISOString(), items: [] };
-  var sheet = ss.getSheetByName(ALBUM_SHEET);
+  var sheet = ensureAlbumSheet_(ss);
+  var managed = PropertiesService.getScriptProperties().getProperty("ALBUM_SEEDED") === "1";
+  var out = { status: "success", timestamp: new Date().toISOString(), managed: managed, items: [] };
   if (!sheet || sheet.getLastRow() <= 1) return out;
   var data = sheet.getDataRange().getValues();
   var h = data[0];
@@ -1687,8 +1716,9 @@ function getAlbumResponse_() {
     if (cached) return ContentService.createTextOutput(cached).setMimeType(ContentService.MimeType.JSON);
   } catch (ce) {}
   try {
-    var json = JSON.stringify(buildAlbumData_());
-    try { if (json.length < 95000) cache.put("public_album", json, PUBLIC_CACHE_SECONDS); } catch (ce2) {}
+    var data = buildAlbumData_();
+    var json = JSON.stringify(data);
+    try { if (data.managed && json.length < 95000) cache.put("public_album", json, PUBLIC_CACHE_SECONDS); } catch (ce2) {}
     return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return jsonOutput_({ status: "error", message: err.toString() });

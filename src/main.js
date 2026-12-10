@@ -1967,7 +1967,12 @@ function initAlbum() {
         const res = await fetch(apiUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        if (data && data.status === 'success' && Array.isArray(data.items)) { setItems(data.items, false); return; }
+        if (data && data.status === 'success' && Array.isArray(data.items)) {
+          // Albüm panelde henüz kurulmadıysa (managed değil) hazır fotoğraflar gösterilir
+          if (data.managed === false && !data.items.length) { setItems(ALBUM_DEFAULTS, true); return; }
+          setItems(data.items, false);
+          return;
+        }
         throw new Error('Albüm verisi alınamadı');
       } catch (err) {
         console.warn(`Albüm yükleme denemesi ${attempt}/3:`, err);
