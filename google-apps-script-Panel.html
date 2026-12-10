@@ -199,6 +199,29 @@
     .thread-msg-head strong { color: var(--navy); }
     .thread-msg-body { white-space: pre-wrap; font-size: 0.9rem; line-height: 1.55; color: #1e293b; word-break: break-word; max-height: 50vh; overflow-y: auto; }
     .inbox-setup summary { cursor: pointer; font-weight: 800; }
+    /* Hatıra Albümü */
+    .alb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+    .alb-card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+    .alb-card.is-draft { opacity: 0.7; }
+    .alb-thumb { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #f1ece0; cursor: zoom-in; }
+    .alb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .alb-thumb .badge { position: absolute; top: 8px; left: 8px; }
+    .alb-body { padding: 0.8rem 0.9rem 0.9rem; display: flex; flex-direction: column; gap: 0.3rem; flex: 1; }
+    .alb-year { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; color: var(--gold-dark); }
+    .alb-title { font-weight: 800; color: var(--navy); font-size: 0.95rem; line-height: 1.3; }
+    .alb-title.empty { color: #94a3b8; font-weight: 600; font-style: italic; }
+    .alb-sender { font-size: 0.8rem; color: var(--muted); }
+    .alb-desc { font-size: 0.8rem; color: #475569; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .alb-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; margin-top: auto; padding-top: 0.6rem; flex-wrap: wrap; }
+    .alb-foot .btn-act { padding: 0.4rem 0.6rem; }
+    .alb-drop { border: 2px dashed #d9c9a3; background: var(--gold-light); border-radius: 12px; padding: 1.2rem; text-align: center; cursor: pointer; color: #5b4a16; font-weight: 700; font-size: 0.9rem; }
+    .alb-drop.drag { border-color: var(--navy); background: #eef2ff; }
+    .alb-drop i { display: block; font-size: 1.6rem; color: var(--gold-dark); margin-bottom: 0.4rem; }
+    .alb-drop small { display: block; font-weight: 500; color: var(--muted); margin-top: 0.3rem; }
+    .alb-preview { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
+    .alb-preview img { height: 96px; width: auto; max-width: 160px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+    .alb-progress { font-size: 0.85rem; font-weight: 700; color: var(--navy); }
+    .alb-empty { padding: 2.5rem 1rem; text-align: center; color: var(--muted); background: #fff; border: 1px dashed var(--border); border-radius: var(--radius); }
     .inbox-setup ol { margin: 0.6rem 0 0 1.2rem; line-height: 1.7; }
   </style>
 </head>
@@ -233,6 +256,7 @@
         <li class="nav-item" data-tab="inbox" onclick="switchTab('inbox')"><i class="fas fa-inbox"></i><span>Gelen Kutusu</span><span class="nav-badge" id="inboxBadge">0</span></li>
         <li class="nav-item" data-tab="pagetexts" onclick="switchTab('pagetexts')"><i class="fas fa-pen-to-square"></i><span>Sayfa Yazıları & Fotoğraflar</span></li>
         <li class="nav-item" data-tab="activities" onclick="switchTab('activities')"><i class="fas fa-award"></i><span>Faaliyetlerimiz</span></li>
+        <li class="nav-item" data-tab="album" onclick="switchTab('album')"><i class="fas fa-images"></i><span>Hatıra Albümü</span></li>
         <li class="nav-item" data-tab="departed" onclick="switchTab('departed')"><i class="fas fa-star-and-crescent"></i><span>Aramızdan Ayrılanlar</span></li>
         <li class="nav-item" data-tab="management" onclick="switchTab('management')"><i class="fas fa-users-gear"></i><span>Yönetim & Denetim</span></li>
         <li class="nav-item" data-tab="documents" onclick="switchTab('documents')"><i class="fas fa-file-pdf"></i><span>Resmi Belgeler & Tüzük</span></li>
@@ -355,6 +379,23 @@
       </section>
 
       <!-- VEFAT -->
+      <!-- HATIRA ALBÜMÜ -->
+      <section id="tab-album" class="tab-pane" style="display: none;">
+        <div class="panel-head">
+          <div class="panel-title">
+            <h2><i class="fas fa-images" style="color: var(--gold);"></i> Hatıra Albümü</h2>
+            <p>Sitedeki <strong>Albüm</strong> sayfasında görünen eski ve yeni fotoğraflar. Her fotoğrafa yıl, başlık, gönderen ve açıklama yazabilirsiniz.</p>
+          </div>
+          <button class="btn-create" onclick="openAlbumModal()"><i class="fas fa-plus"></i> Fotoğraf Ekle</button>
+        </div>
+        <div class="search-filter-bar">
+          <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchAlbum" placeholder="Başlık, yıl, gönderen veya açıklamada ara..." oninput="renderAlbumGrid()"></div>
+          <a id="albumSiteLink" href="https://1982havacilar.org.tr/album" target="_blank" class="btn-act" style="text-decoration:none;"><i class="fas fa-up-right-from-square"></i> Albüm sayfasını aç</a>
+        </div>
+        <p class="order-tip" id="albumCountText"></p>
+        <div class="alb-grid" id="albumGridAdmin"><div class="alb-empty">Yükleniyor...</div></div>
+      </section>
+
       <section id="tab-departed" class="tab-pane" style="display: none;">
         <div class="panel-head">
           <div class="panel-title">
@@ -566,6 +607,33 @@
     </div>
   </div>
 
+  <!-- ALBÜM MODALI -->
+  <div class="modal-overlay" id="modalAlbum">
+    <div class="modal-card" style="max-width:720px;">
+      <div class="modal-header"><h3 id="albumModalTitle"><i class="fas fa-images"></i> Albüme Fotoğraf Ekle</h3><button class="modal-close" onclick="closeModal('modalAlbum')">&times;</button></div>
+      <input type="hidden" id="albumId">
+      <input type="hidden" id="albumPhotoUrl">
+      <input type="hidden" id="albumRatio">
+      <input type="hidden" id="albumOrder">
+      <input type="file" id="albumFiles" accept="image/*" multiple style="display:none" onchange="albumFilesChosen(this.files)">
+      <div class="alb-drop" id="albumDrop" onclick="document.getElementById('albumFiles').click()">
+        <i class="fas fa-cloud-arrow-up"></i><span id="albumDropText">Fotoğraf seçmek için tıklayın ya da buraya sürükleyin</span>
+        <small id="albumDropHint">Birden fazla fotoğraf seçebilirsiniz; her biri albümde ayrı bir kart olur.</small>
+      </div>
+      <div class="alb-preview" id="albumPreview"></div>
+      <div class="info-box blue" id="albumMultiNote" style="display:none;"></div>
+      <div class="form-group"><label>Başlık</label><input type="text" id="albumTitle" class="form-control" maxlength="140" placeholder="Örn: Kışla önünde iki arkadaş"></div>
+      <div class="form-grid-3">
+        <div class="form-group"><label>Yıl</label><input type="text" id="albumYear" class="form-control" maxlength="20" placeholder="Örn: 1981 veya 1980–82"></div>
+        <div class="form-group"><label>Gönderen</label><input type="text" id="albumSender" class="form-control" maxlength="80" placeholder="Örn: Hasan K."></div>
+        <div class="form-group"><label>Yayın Durumu</label><select id="albumStatus" class="form-control"><option value="Yayınlandı">Yayınlandı</option><option value="Taslak">Taslak (sitede görünmez)</option></select></div>
+      </div>
+      <div class="form-group"><label>Açıklama (isteğe bağlı)</label><textarea id="albumDesc" class="form-control" rows="3" maxlength="1200" placeholder="Karedeki arkadaşların isimleri, yer, kısa bir hatıra..."></textarea></div>
+      <div class="alb-progress" id="albumProgress"></div>
+      <div class="modal-footer"><button type="button" class="btn-cancel" onclick="closeModal('modalAlbum')">İptal</button><button type="button" class="btn-save" id="btnSaveAlbum" onclick="saveAlbum()"><i class="fas fa-check"></i> Kaydet</button></div>
+    </div>
+  </div>
+
   <!-- VEFAT MODALI -->
   <div class="modal-overlay" id="modalDeparted">
     <div class="modal-card">
@@ -631,8 +699,8 @@
     var SESSION_KEY = "havacilar_adm_token";
     var currentToken = "";
     try { currentToken = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
-    var fullData = { news: [], activities: [], activityCategories: [], departed: [], management: [], documents: [], settings: [] };
-    var renderedLists = { news: [], activities: [], departed: [], management: [], documents: [] };
+    var fullData = { news: [], activities: [], activityCategories: [], departed: [], management: [], documents: [], settings: [], album: [] };
+    var renderedLists = { news: [], activities: [], departed: [], management: [], documents: [], album: [] };
     var pendingDelete = null;
     var isSavingRecord = false;
     var newsQuillEditor = null;
@@ -648,7 +716,8 @@
     ];
     var TABLE_KEY_MAP = {
       "Duyurular": "news", "Faaliyetler": "activities", "Vefat_Edenler": "departed",
-      "Yonetim_Kurulu": "management", "Belgeler": "documents", "Genel_Bilgiler": "settings"
+      "Yonetim_Kurulu": "management", "Belgeler": "documents", "Genel_Bilgiler": "settings",
+      "Album": "album"
     };
 
     // ---------------------------------------------------------------
@@ -842,6 +911,7 @@
       else if (key === "departed") filterDeparted();
       else if (key === "management") renderMgmtTable(fullData.management);
       else if (key === "documents") renderDocsTable(fullData.documents);
+      else if (key === "album") renderAlbumGrid();
       else if (key === "settings") populateSettingsForm();
     }
     function renderAllTables() {
@@ -852,6 +922,7 @@
       filterDeparted();
       renderMgmtTable(fullData.management);
       renderDocsTable(fullData.documents);
+      renderAlbumGrid();
       renderTrash();
       renderPageTexts();
     }
@@ -1584,7 +1655,8 @@
       "Duyurular": function() { return ""; },
       "Faaliyetler": function(r) { return normalizeActivityCategory(r["Kategori"]); },
       "Yonetim_Kurulu": function(r) { return String(r["Kurul Türü"] || ""); },
-      "Belgeler": function(r) { return String(r["Kategori"] || ""); }
+      "Belgeler": function(r) { return String(r["Kategori"] || ""); },
+      "Album": function() { return ""; }
     };
     function byOrder(a, b) {
       var ao = parseFloat(a["Sıra"]), bo = parseFloat(b["Sıra"]);
@@ -1627,7 +1699,7 @@
     // ---------------------------------------------------------------
     // SİLİNENLER (geri alma)
     // ---------------------------------------------------------------
-    var TABLE_LABELS = { "Duyurular": "Duyurular", "Faaliyetler": "Faaliyetler", "Vefat_Edenler": "Aramızdan Ayrılanlar", "Yonetim_Kurulu": "Yönetim & Denetim", "Belgeler": "Belgeler" };
+    var TABLE_LABELS = { "Duyurular": "Duyurular", "Faaliyetler": "Faaliyetler", "Vefat_Edenler": "Aramızdan Ayrılanlar", "Yonetim_Kurulu": "Yönetim & Denetim", "Belgeler": "Belgeler", "Album": "Hatıra Albümü" };
     function renderTrash() {
       var rows = (fullData.trash || []).slice().reverse();
       var tbody = document.getElementById("trashTableBody");
@@ -1715,6 +1787,228 @@
       renderNewsTable(filtered);
     }
     // ---------------------------------------------------------------
+    // HATIRA ALBÜMÜ
+    // ---------------------------------------------------------------
+    var albumNewFiles = [];
+    var ALBUM_UPLOAD_BATCH = 4;
+    var ALBUM_MAX_FILES = 40;
+
+    function albumThumb(url, w) {
+      var u = String(url || "").trim();
+      var m = u.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]{20,})/i) || u.match(/drive\.google\.com\/file\/d\/([\w-]{20,})/i);
+      return m ? "https://lh3.googleusercontent.com/d/" + m[1] + "=w" + (w || 600) : u;
+    }
+    function renderAlbumGrid() {
+      var box = document.getElementById("albumGridAdmin");
+      if (!box) return;
+      var all = (fullData.album || []).slice().sort(byOrder);
+      var q = (document.getElementById("searchAlbum").value || "").toLocaleLowerCase("tr-TR").trim();
+      var list = all.filter(function(it) {
+        if (!q) return true;
+        return [it["Başlık"], it["Yıl"], it["Gönderen"], it["Açıklama"]].join(" ").toLocaleLowerCase("tr-TR").indexOf(q) !== -1;
+      });
+      renderedLists.album = list;
+      var pub = all.filter(function(it) { return isPublished(it["Durum"]); }).length;
+      document.getElementById("albumCountText").textContent = all.length
+        ? "Albümde " + all.length + " fotoğraf var (" + pub + " tanesi sitede görünüyor). Sitedeki sırayı ▲▼ oklarıyla değiştirebilirsiniz."
+        : "";
+      if (!all.length) { box.innerHTML = '<div class="alb-empty" style="grid-column:1/-1"><i class="fas fa-images" style="font-size:1.8rem;color:var(--gold);display:block;margin-bottom:.5rem"></i>Albümde henüz fotoğraf yok. Sağ üstteki <strong>Fotoğraf Ekle</strong> düğmesiyle başlayın.</div>'; return; }
+      if (!list.length) { box.innerHTML = '<div class="alb-empty" style="grid-column:1/-1">Aramanızla eşleşen fotoğraf bulunamadı.</div>'; return; }
+      box.innerHTML = list.map(function(it, idx) {
+        var draft = !isPublished(it["Durum"]);
+        var title = String(it["Başlık"] || "").trim();
+        return '<div class="alb-card' + (draft ? ' is-draft' : '') + '">' +
+          '<div class="alb-thumb" onclick="window.open(\'' + escapeHtml(albumThumb(it["Fotoğraf"], 2000)).replace(/'/g, "%27") + '\', \'_blank\')">' +
+            '<img src="' + escapeHtml(albumThumb(it["Fotoğraf"], 500)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.opacity=0">' +
+            (draft ? '<span class="badge badge-draft">Taslak</span>' : '') +
+          '</div>' +
+          '<div class="alb-body">' +
+            (it["Yıl"] ? '<span class="alb-year">' + escapeHtml(it["Yıl"]) + '</span>' : '') +
+            '<span class="alb-title' + (title ? '' : ' empty') + '">' + escapeHtml(title || "Başlık yok") + '</span>' +
+            (it["Gönderen"] ? '<span class="alb-sender">Gönderen: ' + escapeHtml(it["Gönderen"]) + '</span>' : '') +
+            (it["Açıklama"] ? '<span class="alb-desc">' + escapeHtml(it["Açıklama"]) + '</span>' : '') +
+            '<div class="alb-foot">' + (q ? '<span></span>' : orderCell("Album", it)) +
+              '<div style="display:flex;gap:.3rem">' +
+                '<button type="button" class="btn-act" onclick="editAlbum(' + idx + ')" title="Düzenle"><i class="fas fa-edit"></i> Düzenle</button>' +
+                '<button type="button" class="btn-act danger" onclick="deleteAlbumItem(' + idx + ')" title="Sil"><i class="fas fa-trash"></i></button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join("");
+    }
+    function resetAlbumForm(isEdit) {
+      albumNewFiles = [];
+      document.getElementById("albumFiles").value = "";
+      document.getElementById("albumFiles").multiple = !isEdit;
+      document.getElementById("albumPreview").innerHTML = "";
+      document.getElementById("albumMultiNote").style.display = "none";
+      document.getElementById("albumProgress").textContent = "";
+      document.getElementById("albumDropText").textContent = isEdit ? "Fotoğrafı değiştirmek için tıklayın (isteğe bağlı)" : "Fotoğraf seçmek için tıklayın ya da buraya sürükleyin";
+      document.getElementById("albumDropHint").textContent = isEdit ? "Yeni fotoğraf seçmezseniz mevcut fotoğraf kalır." : "Birden fazla fotoğraf seçebilirsiniz; her biri albümde ayrı bir kart olur. Fotoğraflar otomatik küçültülür.";
+      setButtonBusy("btnSaveAlbum", false);
+    }
+    function openAlbumModal() {
+      resetAlbumForm(false);
+      document.getElementById("albumModalTitle").innerHTML = '<i class="fas fa-plus-circle"></i> Albüme Fotoğraf Ekle';
+      ["albumId", "albumPhotoUrl", "albumRatio", "albumOrder", "albumTitle", "albumYear", "albumSender", "albumDesc"].forEach(function(id) { document.getElementById(id).value = ""; });
+      document.getElementById("albumStatus").value = "Yayınlandı";
+      document.getElementById("modalAlbum").style.display = "flex";
+    }
+    function editAlbum(idx) {
+      var it = renderedLists.album[idx];
+      if (!it) return;
+      resetAlbumForm(true);
+      document.getElementById("albumModalTitle").innerHTML = '<i class="fas fa-edit"></i> Fotoğrafı Düzenle';
+      document.getElementById("albumId").value = it["ID"] || "";
+      document.getElementById("albumPhotoUrl").value = it["Fotoğraf"] || "";
+      document.getElementById("albumRatio").value = "";
+      document.getElementById("albumOrder").value = it["Sıra"] || "";
+      document.getElementById("albumTitle").value = it["Başlık"] || "";
+      document.getElementById("albumYear").value = it["Yıl"] || "";
+      document.getElementById("albumSender").value = it["Gönderen"] || "";
+      document.getElementById("albumDesc").value = it["Açıklama"] || "";
+      document.getElementById("albumStatus").value = isPublished(it["Durum"]) ? "Yayınlandı" : "Taslak";
+      document.getElementById("albumPreview").innerHTML = it["Fotoğraf"] ? '<img src="' + escapeHtml(albumThumb(it["Fotoğraf"], 400)) + '" alt="" referrerpolicy="no-referrer">' : "";
+      document.getElementById("modalAlbum").style.display = "flex";
+    }
+    function albumFilesChosen(fileList) {
+      var isEdit = !!document.getElementById("albumId").value;
+      var files = Array.prototype.slice.call(fileList || []).filter(function(f) { return /^image\//.test(f.type); });
+      if (!files.length) { showToast("Lütfen fotoğraf dosyası seçin (JPG, PNG...).", "error"); return; }
+      if (isEdit) files = files.slice(0, 1);
+      if (files.length > ALBUM_MAX_FILES) { showToast("Bir seferde en fazla " + ALBUM_MAX_FILES + " fotoğraf ekleyebilirsiniz. İlk " + ALBUM_MAX_FILES + " tanesi alındı.", "error"); files = files.slice(0, ALBUM_MAX_FILES); }
+      albumNewFiles = files;
+      var prev = document.getElementById("albumPreview");
+      prev.innerHTML = "";
+      files.forEach(function(f) {
+        var img = document.createElement("img");
+        img.src = URL.createObjectURL(f);
+        img.onload = function() { URL.revokeObjectURL(img.src); };
+        prev.appendChild(img);
+      });
+      var note = document.getElementById("albumMultiNote");
+      if (files.length > 1) {
+        note.innerHTML = '<i class="fas fa-circle-info"></i> <strong>' + files.length + ' fotoğraf</strong> seçildi; her biri ayrı kart olarak eklenecek. Aşağıya yazdığınız yıl, gönderen, başlık ve açıklama hepsine yazılır; sonra her birini tek tek düzenleyebilirsiniz.';
+        note.style.display = "block";
+      } else note.style.display = "none";
+      document.getElementById("albumDropText").textContent = files.length + " fotoğraf seçildi · değiştirmek için tıklayın";
+    }
+    (function initAlbumDrop() {
+      var drop = document.getElementById("albumDrop");
+      if (!drop) return;
+      ["dragenter", "dragover"].forEach(function(ev) { drop.addEventListener(ev, function(e) { e.preventDefault(); drop.classList.add("drag"); }); });
+      ["dragleave", "drop"].forEach(function(ev) { drop.addEventListener(ev, function(e) { e.preventDefault(); drop.classList.remove("drag"); }); });
+      drop.addEventListener("drop", function(e) { if (e.dataTransfer && e.dataTransfer.files) albumFilesChosen(e.dataTransfer.files); });
+    })();
+    /** Fotoğrafı en fazla 2000 piksele küçültür, JPEG yapar ve en-boy oranını (yükseklik/genişlik) ölçer. */
+    function prepareAlbumImage(file) {
+      return new Promise(function(resolve) {
+        var reader = new FileReader();
+        reader.onerror = function() { resolve(null); };
+        reader.onload = function(ev) {
+          var img = new Image();
+          img.onerror = function() { resolve(null); };
+          img.onload = function() {
+            var w = img.naturalWidth, h = img.naturalHeight, maxDim = 2000;
+            var ratio = w ? Math.round(h / w * 1000) / 1000 : "";
+            if (file.size < 450000 && /^image\/(jpeg|png|webp)$/.test(file.type) && w <= maxDim && h <= maxDim) {
+              resolve({ name: file.name, type: file.type, data: ev.target.result, ratio: ratio });
+              return;
+            }
+            if (w > maxDim || h > maxDim) { if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; } else { w = Math.round(w * maxDim / h); h = maxDim; } }
+            var canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            var ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve({ name: file.name.replace(/\.[^.]+$/, "") + ".jpg", type: "image/jpeg", data: canvas.toDataURL("image/jpeg", 0.86), ratio: ratio });
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    /** Fotoğrafları küçük gruplar hâlinde Drive'a yükler. Sonuç: [{url, ratio}] (sırası korunur) */
+    function uploadAlbumImages(files, onProgress) {
+      var results = [];
+      var failed = [];
+      var i = 0;
+      function next() {
+        if (i >= files.length) return Promise.resolve({ results: results, failed: failed });
+        var chunk = files.slice(i, i + ALBUM_UPLOAD_BATCH);
+        i += chunk.length;
+        onProgress(Math.min(i, files.length), files.length);
+        return Promise.all(chunk.map(prepareAlbumImage)).then(function(objs) {
+          var ok = [];
+          objs.forEach(function(o, k) { if (o) ok.push(o); else failed.push(chunk[k].name); });
+          if (!ok.length) return next();
+          return new Promise(function(resolve, reject) {
+            callServer("uploadAdminFiles", [ok.map(function(o) { return { name: o.name, type: o.type, data: o.data }; }), currentToken, "album"], function(res) {
+              var urls = res.urls || [];
+              if (res.warnings && res.warnings.length) failed = failed.concat(res.warnings);
+              // Sunucu yalnızca başarılı yüklemelerin adresini döndürür; hepsi geldiyse oranlar eşleşir.
+              urls.forEach(function(u, k) { results.push({ url: u, ratio: urls.length === ok.length ? ok[k].ratio : "" }); });
+              resolve();
+            }, function(err) { reject(err); });
+          }).then(next);
+        });
+      }
+      return next();
+    }
+    function saveAlbum() {
+      if (isSavingRecord) return;
+      var id = document.getElementById("albumId").value;
+      var base = {
+        "Başlık": document.getElementById("albumTitle").value.trim(),
+        "Yıl": document.getElementById("albumYear").value.trim(),
+        "Gönderen": document.getElementById("albumSender").value.trim(),
+        "Açıklama": document.getElementById("albumDesc").value.trim(),
+        "Durum": document.getElementById("albumStatus").value
+      };
+      if (!id && !albumNewFiles.length) { showToast("Lütfen en az bir fotoğraf seçin.", "error"); return; }
+      isSavingRecord = true;
+      setButtonBusy("btnSaveAlbum", true, null, albumNewFiles.length ? "Yükleniyor..." : "Kaydediliyor...");
+      var progress = document.getElementById("albumProgress");
+      var fail = function(msg) {
+        isSavingRecord = false;
+        setButtonBusy("btnSaveAlbum", false);
+        progress.textContent = "";
+        if (msg) showToast(msg, "error");
+      };
+      var finish = function(res) {
+        isSavingRecord = false;
+        setButtonBusy("btnSaveAlbum", false);
+        if (Array.isArray(res.updatedRows)) fullData.album = res.updatedRows;
+        closeModal("modalAlbum");
+        renderAlbumGrid();
+        showToast((res.message || "Kaydedildi.") + " ✓ Sitede birkaç dakika içinde görünür.", "success");
+      };
+      var upload = albumNewFiles.length
+        ? uploadAlbumImages(albumNewFiles, function(done, total) { progress.textContent = "Fotoğraflar yükleniyor: " + done + " / " + total + " ... Lütfen pencereyi kapatmayın."; })
+        : Promise.resolve({ results: [], failed: [] });
+      upload.then(function(up) {
+        if (up.failed.length) showToast("Yüklenemeyen fotoğraflar: " + up.failed.join(", "), "error");
+        progress.textContent = "Bilgiler kaydediliyor...";
+        if (id) {
+          var rec = Object.assign({ ID: id, "Sıra": document.getElementById("albumOrder").value }, base);
+          if (up.results.length) { rec["Fotoğraf"] = up.results[0].url; rec["Oran"] = up.results[0].ratio; }
+          else if (albumNewFiles.length) { fail("Yeni fotoğraf yüklenemedi, değişiklik kaydedilmedi."); return; }
+          else rec["Fotoğraf"] = document.getElementById("albumPhotoUrl").value;
+          callServer("saveAlbumPhoto", [rec, currentToken], finish, function() { fail(); });
+        } else {
+          if (!up.results.length) { fail("Fotoğraflar yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin."); return; }
+          var records = up.results.map(function(r) { return Object.assign({ "Fotoğraf": r.url, "Oran": r.ratio }, base); });
+          callServer("addAlbumPhotos", [records, currentToken], finish, function() { fail(); });
+        }
+      }).catch(function() { fail(); });
+    }
+    function deleteAlbumItem(idx) {
+      var it = renderedLists.album[idx];
+      if (it) requestDeleteItem("Album", it["ID"], it["_rowIndex"], it["Başlık"] || "Bu fotoğraf", "Fotoğraf albümden kalkar. Gerekirse Ayarlar sekmesindeki “Son Silinenler” bölümünden geri alabilirsiniz. Sadece gizlemek istiyorsanız düzenleyip durumunu “Taslak” yapın.");
+    }
+
+    // ---------------------------------------------------------------
     // SAYFA YAZILARI
     // ---------------------------------------------------------------
     var ptCurrentSection = "";
@@ -1768,7 +2062,7 @@
       });
 
       var link = document.getElementById("ptSiteLink");
-      var PAGE_URLS = { uyelik: "membership.html", tuzuk: "bylaws.html", vefat: "departed.html" };
+      var PAGE_URLS = { uyelik: "membership", tuzuk: "bylaws", vefat: "departed", album: "album" };
       var target = "";
       if (!q && PAGE_URLS[ptCurrentSection]) target = PAGE_URLS[ptCurrentSection];
       else if (!q && ptCurrentSection && ptCurrentSection !== "navbar" && ptCurrentSection !== "footer") target = "#" + ptCurrentSection;

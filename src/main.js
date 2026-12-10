@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initImageLightbox();
   initActivitySliders();
   initDynamicActivities();
+  initAlbum();
 });
 
 // ==========================================
@@ -1055,6 +1056,15 @@ function applyDynamicSettings(settings) {
       if (!a.classList.contains('call-act')) a.textContent = settings.phone;
     });
   }
+  if (settings.phone) {
+    const waBtn = document.getElementById('albumSendBtn');
+    let digits = settings.phone.replace(/\D/g, '');
+    if (digits.startsWith('0')) digits = '9' + digits;
+    else if (digits.length === 10) digits = '90' + digits;
+    if (waBtn && /^90\d{10}$/.test(digits)) {
+      waBtn.href = waBtn.href.replace(/wa\.me\/\d+/, 'wa.me/' + digits);
+    }
+  }
   if (settings.email) {
     document.querySelectorAll('a[href^="mailto:"]').forEach(a => {
       a.href = `mailto:${settings.email}`;
@@ -1822,4 +1832,168 @@ function updatePageTexts(map) {
   try {
     localStorage.setItem(PAGE_TEXTS_CACHE_KEY, JSON.stringify(map));
   } catch (e) {}
+}
+
+
+// ==========================================
+// HATIRA ALBÜMÜ (/album) — fotoğraflar panelden eklenir (Apps Script ?action=getAlbum)
+// ==========================================
+const ALBUM_CACHE_KEY = '1982_album_cache_v1';
+const ALBUM_PAGE_SIZE = 24;
+
+/** Drive / Google fotoğraf adresini istenen genişlikte küçük kopyaya çevirir. */
+function albumImageUrl(url, width) {
+  const raw = String(url || '').trim();
+  if (!/^https:\/\//i.test(raw)) return '';
+  let id = '';
+  let m = raw.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]{20,})/i);
+  if (m) id = m[1];
+  if (!id) { m = raw.match(/drive\.google\.com\/file\/d\/([\w-]{20,})/i); if (m) id = m[1]; }
+  if (!id) { m = raw.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:.*&)?id=([\w-]{20,})/i); if (m) id = m[1]; }
+  if (id) return `https://lh3.googleusercontent.com/d/${id}=w${width}`;
+  return raw;
+}
+
+function albumColumnCount() {
+  const w = window.innerWidth;
+  if (w >= 1100) return 4;
+  if (w >= 820) return 3;
+  if (w >= 520) return 2;
+  return 1;
+}
+
+function initAlbum() {
+  const grid = document.getElementById('albumGrid');
+  if (!grid) return;
+  const emptyEl = document.getElementById('albumEmpty');
+  const moreWrap = document.getElementById('albumMoreWrap');
+  const moreBtn = document.getElementById('albumMore');
+
+  let items = [];
+  let shown = ALBUM_PAGE_SIZE;
+  let cols = 0;
+  let lastSignature = '';
+
+  const render = () => {
+    cols = albumColumnCount();
+    const visible = items.slice(0, shown);
+    if (!items.length) {
+      grid.innerHTML = '';
+      grid.hidden = true;
+      if (emptyEl) emptyEl.hidden = false;
+      if (moreWrap) moreWrap.hidden = true;
+      return;
+    }
+    grid.hidden = false;
+    if (emptyEl) emptyEl.hidden = true;
+    // Her fotoğraf en kısa sütuna eklenir (oran panelde yüklenirken kaydedilir)
+    const columns = Array.from({ length: cols }, () => []);
+    const heights = new Array(cols).fill(0);
+    visible.forEach(it => {
+      const r = parseFloat(it.ratio);
+      const ratio = r > 0.2 && r < 5 ? r : 0.8;
+      const caption = (it.title || it.year || it.sender ? 0.42 : 0) + (it.description ? 0.22 : 0);
+      let target = 0;
+      for (let c = 1; c < cols; c++) if (heights[c] < heights[target] - 0.05) target = c;
+      columns[target].push(albumItemHtml(it));
+      heights[target] += ratio + caption + 0.12;
+    });
+    grid.innerHTML = columns.map(c => `<div class="album-col">${c.join('')}</div>`).join('');
+    grid.querySelectorAll('.album-photo img').forEach(img => {
+      const box = img.parentElement;
+      const done = () => box.classList.add('is-loaded');
+      if (img.complete && img.naturalWidth) done();
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', () => {
+        // Küçük kopya açılmazsa asıl adresi bir kez dene
+        const orig = img.getAttribute('data-orig');
+        if (orig && img.src !== orig) { img.src = orig; return; }
+        box.classList.add('is-broken');
+        box.insertAdjacentHTML('beforeend', '<i class="fas fa-image" aria-hidden="true"></i>');
+      });
+    });
+    if (moreWrap) moreWrap.hidden = items.length <= shown;
+  };
+
+  const setItems = (list, fromCache) => {
+    const clean = (Array.isArray(list) ? list : []).filter(it => it && albumImageUrl(it.photo, 100));
+    const sig = JSON.stringify(clean);
+    if (sig === lastSignature) return;
+    lastSignature = sig;
+    items = clean;
+    render();
+    if (!fromCache) {
+      try { localStorage.setItem(ALBUM_CACHE_KEY, sig); } catch (e) {}
+    }
+  };
+
+  // Klavye ile açma (Enter / Boşluk)
+  grid.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('album-item')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+
+  if (moreBtn) moreBtn.addEventListener('click', () => { shown += ALBUM_PAGE_SIZE; render(); });
+
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (items.length && albumColumnCount() !== cols) render(); }, 150);
+  }, { passive: true });
+
+  // 1) Önbellekteki albümü hemen göster
+  let hadCache = false;
+  try {
+    const cached = JSON.parse(localStorage.getItem(ALBUM_CACHE_KEY) || 'null');
+    if (Array.isArray(cached)) { setItems(cached, true); hadCache = true; }
+  } catch (e) {}
+
+  // 2) Güncel albümü Google'dan al
+  const separator = GOOGLE_APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+  const apiUrl = `${GOOGLE_APPS_SCRIPT_URL}${separator}action=getAlbum&_=${Date.now()}`;
+  (async () => {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(apiUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (data && data.status === 'success' && Array.isArray(data.items)) { setItems(data.items, false); return; }
+        throw new Error('Albüm verisi alınamadı');
+      } catch (err) {
+        console.warn(`Albüm yükleme denemesi ${attempt}/3:`, err);
+        if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 700));
+      }
+    }
+    // Hiç alınamadıysa ve önbellek de yoksa boş durum göster
+    if (!hadCache) setItems([], true);
+  })();
+}
+
+function albumItemHtml(it) {
+  const title = String(it.title || '').trim();
+  const year = String(it.year || '').trim();
+  const sender = String(it.sender || '').trim();
+  const desc = String(it.description || '').trim();
+  const thumb = albumImageUrl(it.photo, 900);
+  const full = albumImageUrl(it.photo, 2000);
+  const captionParts = [];
+  const head = [year, title].filter(Boolean).join(' · ');
+  if (head) captionParts.push(head);
+  if (desc) captionParts.push(desc);
+  if (sender) captionParts.push(`Gönderen: ${sender}`);
+  const caption = captionParts.join(' — ');
+  const alt = title || desc || 'Hatıra albümü fotoğrafı';
+  return `
+    <figure class="album-item lightbox-trigger" tabindex="0" role="button" aria-label="${escapeHTML('Büyüt: ' + alt)}"
+      data-full="${escapeHTML(full)}" data-caption="${escapeHTML(caption)}">
+      <div class="album-photo"><img src="${escapeHTML(thumb)}" data-orig="${escapeHTML(String(it.photo || ''))}" alt="${escapeHTML(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></div>
+      ${(year || title || sender || desc) ? `<figcaption>
+        ${year ? `<span class="album-year">${escapeHTML(year)}</span>` : ''}
+        ${title ? `<h3 class="album-item-title">${escapeHTML(title)}</h3>` : ''}
+        ${sender ? `<span class="album-sender">Gönderen: ${escapeHTML(sender)}</span>` : ''}
+        ${desc ? `<p class="album-desc">${escapeHTML(desc)}</p>` : ''}
+      </figcaption>` : ''}
+    </figure>`;
 }

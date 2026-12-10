@@ -17,6 +17,7 @@ export default defineConfig({
         departed: resolve(process.cwd(), 'departed.html'),
         membership: resolve(process.cwd(), 'membership.html'),
         bylaws: resolve(process.cwd(), 'bylaws.html'),
+        album: resolve(process.cwd(), 'album.html'),
         admin: resolve(process.cwd(), 'admin.html')
       }
     }

@@ -12,6 +12,7 @@
  *  - v5.3: Üyelik, Tüzük ve Aramızdan Ayrılanlar sayfaları da eklendi
  *  - v5.4: Gelen Kutusu: bilgi@ adresine gelen e-postalar panelde okunur ve yanıtlanır (Gmail)
  *  - v5.6: Gelen Kutusu yeni e-postaları panel açıkken kendiliğinden fark eder (menüde sayı, sekme başlığında sayı, "Yeni" etiketi)
+ *  - v5.7: Hatıra Albümü: panelden fotoğraf + yıl, başlık, gönderen, açıklama (Album sayfası); site ?action=getAlbum ile okur
  *  - v5.5: Faaliyete ve duyuruya video bağlantısı eklenebilir (YouTube, Vimeo, Google Drive, Facebook); faaliyette başlık/fotoğraf zorunlu değil
  *
  * Panelin ekranı "Panel.html" dosyasındadır (Apps Script'te ayrı bir HTML dosyası).
@@ -19,7 +20,7 @@
 
 var SPREADSHEET_NAME = "1982 Havacılar Web Sitesi İçerik Yönetimi";
 var DRIVE_FOLDER_NAME = "1982 Havacılar Web Belgeleri";
-var SCHEMA_VERSION = "v5.5";
+var SCHEMA_VERSION = "v5.7";
 var SITE_URL = "https://1982havacilar.org.tr";
 var SESSION_SECONDS = 6 * 60 * 60;       // 6 saat
 var PUBLIC_CACHE_SECONDS = 120;          // site verisi 2 dk önbellekte tutulur
@@ -39,8 +40,14 @@ var EDITABLE_TABLES = {
   "Faaliyetler": true,
   "Vefat_Edenler": true,
   "Yonetim_Kurulu": true,
-  "Belgeler": true
+  "Belgeler": true,
+  "Album": true
 };
+
+var ALBUM_SHEET = "Album";
+var ALBUM_HEADERS = ["ID", "Fotoğraf", "Yıl", "Başlık", "Gönderen", "Açıklama", "Oran", "Sıra", "Durum", "Güncellenme"];
+var ALBUM_DRIVE_SUBFOLDER = "Hatıra Albümü";
+var ALBUM_MAX_BATCH = 40;
 
 // =====================================================================
 // GİRİŞ NOKTALARI
@@ -51,6 +58,9 @@ function doGet(e) {
 
   if (action === 'getAllPublicData') {
     return getPublicDataResponse(e);
+  }
+  if (action === 'getAlbum') {
+    return getAlbumResponse_();
   }
 
   return HtmlService.createHtmlOutputFromFile("Panel")
@@ -333,6 +343,15 @@ function initAllSheets(ss) {
     ].forEach(function(row) { shGen.appendRow(row); });
   }
 
+  // 6b. HATIRA ALBÜMÜ
+  var shAlbum = ss.getSheetByName(ALBUM_SHEET) || ss.insertSheet(ALBUM_SHEET);
+  if (shAlbum.getLastRow() === 0) {
+    shAlbum.appendRow(ALBUM_HEADERS);
+    shAlbum.getRange("C:C").setNumberFormat("@"); // Yıl yazı olarak kalsın (1980-82 gibi)
+    shAlbum.setFrozenRows(1);
+  }
+  ensureColumns_(shAlbum, ALBUM_HEADERS);
+
   // 7. SİLİNENLER (geri alma için)
   var shTrash = ss.getSheetByName("Silinenler") || ss.insertSheet("Silinenler");
   if (shTrash.getLastRow() === 0) {
@@ -464,7 +483,7 @@ function htmlToPlain_(html) {
 }
 
 function clearPublicCache_() {
-  try { CacheService.getScriptCache().removeAll(["public_v1", "public_v2"]); } catch (e) {}
+  try { CacheService.getScriptCache().removeAll(["public_v1", "public_v2", "public_album"]); } catch (e) {}
 }
 
 function headerIndex_(headers, names, fallback) {
@@ -494,6 +513,7 @@ var PAGE_FIELDS = [
   ["navbar-t9", "navbar", "Üst Menü (tüm sayfalar)", "Menü yazısı", "text", "Üyelik", ""],
   ["navbar-t10", "navbar", "Üst Menü (tüm sayfalar)", "Menü yazısı", "text", "Dernek Tüzüğü", ""],
   ["navbar-t11", "navbar", "Üst Menü (tüm sayfalar)", "Menü yazısı", "text", "İletişim", ""],
+  ["navbar-t12", "navbar", "Üst Menü (tüm sayfalar)", "Menü yazısı", "text", "Albüm", ""],
   ["hero-g1", "hero", "Ana Sayfa · Giriş (Kapak)", "Kapak fotoğrafı (arka plan)", "img", "", "/assets/hero-painting-CFrfykSn.jpg"],
   ["hero-g2", "hero", "Ana Sayfa · Giriş (Kapak)", "Kapaktaki logo", "img", "", "/assets/logo-dernek-ihmBJWet.jpg"],
   ["hero-t3", "hero", "Ana Sayfa · Giriş (Kapak)", "Küçük üst başlık", "text", "Kuruluş 23.12.2024 · Tescil No: 38-087-085", ""],
@@ -627,6 +647,7 @@ var PAGE_FIELDS = [
   ["footer-t31", "footer", "Alt Bilgi (tüm sayfalar)", "Fotoğraf altı küçük yazı", "text", "1881 – 1938", ""],
   ["footer-t32", "footer", "Alt Bilgi (tüm sayfalar)", "En alttaki telif yazısı", "text", "© 2024-2025 1982 Mezunu Havacılar Sosyal Yardımlaşma ve Dayanışma Derneği. Tüm hakları saklıdır.", ""],
   ["footer-t33", "footer", "Alt Bilgi (tüm sayfalar)", "En alttaki yazı", "text", "Vatan Sağolsun", ""],
+  ["footer-t34", "footer", "Alt Bilgi (tüm sayfalar)", "Menü yazısı", "text", "Albüm", ""],
   ["uyelik-t1", "uyelik", "Üyelik Sayfası", "Küçük üst başlık", "text", "Katılım", ""],
   ["uyelik-t2", "uyelik", "Üyelik Sayfası", "Sayfa başlığı", "text", "Derneğimize Üyelik", ""],
   ["uyelik-t3", "uyelik", "Üyelik Sayfası", "Sayfa başlığı altındaki yazı", "text", "1982 Mezunu Havacılar Derneği üyelik koşulları ve resmi başvuru süreci hakkında bilgi alabilirsiniz.", ""],
@@ -680,7 +701,15 @@ var PAGE_FIELDS = [
   ["vefat-t27", "vefat", "Aramızdan Ayrılanlar Sayfası", "Tablo sütun başlığı", "text", "Not", ""],
   ["vefat-t28", "vefat", "Aramızdan Ayrılanlar Sayfası", "Aramada sonuç yoksa çıkan yazı", "text", "Aramanızla eşleşen kayıt bulunamadı.", ""],
   ["vefat-t29", "vefat", "Aramızdan Ayrılanlar Sayfası", "Alt başlık", "text", "Vefat Bildirimi", ""],
-  ["vefat-t30", "vefat", "Aramızdan Ayrılanlar Sayfası", "Vefat bildirimi yazısı", "text", "Listede yer almayan vefat bilgileri, eksik veya güncellenmesi gereken kayıtlar için derneğimizle iletişime geçebilirsiniz. Bildirimlerinizi aşağıdaki e-posta adresine iletebilirsiniz.", ""]
+  ["vefat-t30", "vefat", "Aramızdan Ayrılanlar Sayfası", "Vefat bildirimi yazısı", "text", "Listede yer almayan vefat bilgileri, eksik veya güncellenmesi gereken kayıtlar için derneğimizle iletişime geçebilirsiniz. Bildirimlerinizi aşağıdaki e-posta adresine iletebilirsiniz.", ""],
+  ["album-t1", "album", "Hatıra Albümü Sayfası", "Küçük üst başlık", "text", "Hatıra Albümü", ""],
+  ["album-t2", "album", "Hatıra Albümü Sayfası", "Sayfa başlığı", "text", "Gaziemir'den bugüne ortak hafızamız", ""],
+  ["album-t3", "album", "Hatıra Albümü Sayfası", "Başlığın yanındaki yazı", "text", "Arkadaşlarımızın sandıklarından, albümlerinden çıkan fotoğraflar. Her karede bir isim, bir yıl, bir hikâye.", ""],
+  ["album-t4", "album", "Hatıra Albümü Sayfası", "Alttaki kutu: başlık", "text", "Sizin de eski bir fotoğrafınız var mı?", ""],
+  ["album-t5", "album", "Hatıra Albümü Sayfası", "Alttaki kutu: yazı", "text", "Fotoğrafı WhatsApp'tan gönderin; yılını ve karedeki arkadaşların isimlerini de yazarsanız albüme ekleyelim.", ""],
+  ["album-t6", "album", "Hatıra Albümü Sayfası", "Alttaki kutu: düğme yazısı", "text", "Fotoğraf Gönder", ""],
+  ["album-t7", "album", "Hatıra Albümü Sayfası", "Albüm boşken çıkan yazı", "text", "Albüme henüz fotoğraf eklenmedi. İlk fotoğrafı siz gönderin!", ""],
+  ["album-t8", "album", "Hatıra Albümü Sayfası", "Daha fazla düğmesi", "text", "Daha fazla fotoğraf göster", ""]
 ];
 
 var PAGE_TEXT_SHEET = "Sayfa_Yazilari";
@@ -1030,6 +1059,7 @@ function getAdminFullData(token) {
     management: getSheetRows(ss, "Yonetim_Kurulu"),
     documents: getSheetRows(ss, "Belgeler"),
     settings: getSheetRows(ss, "Genel_Bilgiler"),
+    album: getSheetRows(ss, ALBUM_SHEET),
     trash: getSheetRows(ss, "Silinenler"),
     pageTexts: getPageTextsMap_(ss),
     pageFields: PAGE_FIELDS
@@ -1240,7 +1270,7 @@ function orderGroupOf_(table, rowObj) {
  */
 function moveRecord(table, id, direction, token) {
   if (!isValidSession_(token)) return authError_();
-  if (["Duyurular", "Faaliyetler", "Yonetim_Kurulu", "Belgeler"].indexOf(table) === -1) {
+  if (["Duyurular", "Faaliyetler", "Yonetim_Kurulu", "Belgeler", "Album"].indexOf(table) === -1) {
     return JSON.stringify({ status: "error", message: "Bu tabloda sıralama yapılamaz." });
   }
   return withLock_(function() {
@@ -1423,7 +1453,7 @@ function getDriveUploadFolder() {
   return folder;
 }
 
-function uploadAdminFiles(files, token) {
+function uploadAdminFiles(files, token, target) {
   if (!isValidSession_(token)) return authError_();
   if (!files || !files.length) {
     return JSON.stringify({ status: "error", message: "Yüklenecek dosya seçilmedi." });
@@ -1432,7 +1462,7 @@ function uploadAdminFiles(files, token) {
   var allowed = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/;
   var uploadedUrls = [];
   var errors = [];
-  var folder = getDriveUploadFolder();
+  var folder = (target === "album") ? getAlbumUploadFolder_() : getDriveUploadFolder();
 
   files.forEach(function(fObj) {
     try {
@@ -1440,6 +1470,7 @@ function uploadAdminFiles(files, token) {
       var type = String(fObj.type || "");
       if (!allowed.test(type)) { errors.push(name + ": desteklenmeyen dosya türü"); return; }
       var dataBase64 = String(fObj.data || "").split(",")[1];
+      if (!dataBase64) { errors.push(name + ": dosya okunamadı"); return; }
       var blob = Utilities.newBlob(Utilities.base64Decode(dataBase64), type, name);
       var file = folder.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -1457,6 +1488,169 @@ function uploadAdminFiles(files, token) {
     return JSON.stringify({ status: "error", message: "Dosyalar Drive'a yüklenemedi. " + errors.join("; ") });
   }
   return JSON.stringify({ status: "success", urls: uploadedUrls, warnings: errors });
+}
+
+// =====================================================================
+// HATIRA ALBÜMÜ
+// =====================================================================
+// Fotoğraflar Drive'da "1982 Havacılar Web Belgeleri / Hatıra Albümü" klasörüne yüklenir,
+// bilgileri E-Tablo'daki "Album" sayfasında tutulur. Site ?action=getAlbum ile okur.
+
+function getAlbumUploadFolder_() {
+  var props = PropertiesService.getScriptProperties();
+  var cachedId = props.getProperty("ALBUM_FOLDER_ID");
+  if (cachedId) {
+    try {
+      var f = DriveApp.getFolderById(cachedId);
+      if (!f.isTrashed()) return f;
+    } catch (e) {}
+  }
+  var parent = getDriveUploadFolder();
+  var it = parent.getFoldersByName(ALBUM_DRIVE_SUBFOLDER);
+  var folder = it.hasNext() ? it.next() : parent.createFolder(ALBUM_DRIVE_SUBFOLDER);
+  try { folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) {}
+  props.setProperty("ALBUM_FOLDER_ID", folder.getId());
+  return folder;
+}
+
+function albumText_(val, max) {
+  return String(val == null ? "" : val).replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").trim().slice(0, max);
+}
+
+/** Albüm kaydını denetler ve temizler. Hata varsa { error } döner. */
+function cleanAlbumRecord_(rec) {
+  rec = rec || {};
+  var photo = albumText_(rec["Fotoğraf"], 500);
+  if (!/^https:\/\//i.test(photo)) return { error: "Fotoğraf eksik ya da adresi geçersiz." };
+  var ratio = parseFloat(rec["Oran"]);
+  return {
+    "Fotoğraf": photo,
+    "Yıl": albumText_(rec["Yıl"], 20),
+    "Başlık": albumText_(rec["Başlık"], 140),
+    "Gönderen": albumText_(rec["Gönderen"], 80),
+    "Açıklama": albumText_(rec["Açıklama"], 1200),
+    "Oran": (ratio > 0.2 && ratio < 5) ? Math.round(ratio * 1000) / 1000 : "",
+    "Durum": isDraftStatus_(rec["Durum"]) ? "Taslak" : "Yayınlandı"
+  };
+}
+
+/**
+ * Bir ya da birden çok albüm fotoğrafı ekler (toplu yükleme). records: [{Fotoğraf, Yıl, Başlık, ...}]
+ * Yeni fotoğraflar listenin en sonuna eklenir; panelde ▲▼ ile yerleri değiştirilebilir.
+ */
+function addAlbumPhotos(records, token) {
+  if (!isValidSession_(token)) return authError_();
+  if (!records || !records.length) return JSON.stringify({ status: "error", message: "Eklenecek fotoğraf yok." });
+  if (records.length > ALBUM_MAX_BATCH) return JSON.stringify({ status: "error", message: "Bir seferde en fazla " + ALBUM_MAX_BATCH + " fotoğraf eklenebilir." });
+
+  var cleaned = [];
+  for (var i = 0; i < records.length; i++) {
+    var c = cleanAlbumRecord_(records[i]);
+    if (c.error) return JSON.stringify({ status: "error", message: (i + 1) + ". fotoğraf: " + c.error });
+    cleaned.push(c);
+  }
+
+  return withLock_(function() {
+    var ss = getSpreadsheet();
+    var sheet = ss.getSheetByName(ALBUM_SHEET);
+    if (!sheet) return JSON.stringify({ status: "error", message: "Album sayfası bulunamadı. Sayfayı yenileyip tekrar deneyin." });
+    var data = sheet.getDataRange().getValues();
+    var headers = data[0].map(function(h) { return String(h).trim(); });
+    var orderCol = headers.indexOf("Sıra");
+    var maxOrder = 0;
+    if (orderCol !== -1) {
+      for (var r = 1; r < data.length; r++) {
+        var o = parseFloat(data[r][orderCol]);
+        if (!isNaN(o) && o > maxOrder) maxOrder = o;
+      }
+    }
+    maxOrder = Math.floor(maxOrder / 10) * 10;
+    var now = new Date();
+    var rows = cleaned.map(function(c, n) {
+      c["ID"] = "alb_" + now.getTime() + "_" + n + "_" + Utilities.getUuid().slice(0, 6);
+      c["Sıra"] = maxOrder + (n + 1) * 10;
+      c["Güncellenme"] = now;
+      return headers.map(function(h) { return c[h] !== undefined ? c[h] : ""; });
+    });
+    var start = sheet.getLastRow() + 1;
+    var yearCol = headers.indexOf("Yıl");
+    if (yearCol !== -1) sheet.getRange(start, yearCol + 1, rows.length, 1).setNumberFormat("@");
+    sheet.getRange(start, 1, rows.length, headers.length).setValues(rows);
+    SpreadsheetApp.flush();
+    clearPublicCache_();
+    return JSON.stringify({
+      status: "success",
+      message: rows.length + " fotoğraf albüme eklendi.",
+      updatedRows: getSheetRows(ss, ALBUM_SHEET)
+    });
+  });
+}
+
+/** Tek albüm kaydını günceller (fotoğraf, yıl, başlık, gönderen, açıklama, durum). */
+function saveAlbumPhoto(record, token) {
+  if (!isValidSession_(token)) return authError_();
+  var id = String((record && record.ID) || "").trim();
+  if (!id) return addAlbumPhotos([record], token);
+  var c = cleanAlbumRecord_(record);
+  if (c.error) return JSON.stringify({ status: "error", message: c.error });
+  c.ID = id;
+  if (record["Sıra"] !== undefined && record["Sıra"] !== "") c["Sıra"] = record["Sıra"];
+  if (record["Oran"] === undefined || record["Oran"] === "") delete c["Oran"]; // eski oran korunur
+  return saveAdminRecord(ALBUM_SHEET, c, token);
+}
+
+function buildAlbumData_() {
+  var ss = getSpreadsheet();
+  var out = { status: "success", timestamp: new Date().toISOString(), items: [] };
+  var sheet = ss.getSheetByName(ALBUM_SHEET);
+  if (!sheet || sheet.getLastRow() <= 1) return out;
+  var data = sheet.getDataRange().getValues();
+  var h = data[0];
+  var cId = headerIndex_(h, ["ID"], 0);
+  var cPhoto = headerIndex_(h, ["Fotoğraf", "Görsel"], 1);
+  var cYear = headerIndex_(h, ["Yıl", "Tarih"], 2);
+  var cTitle = headerIndex_(h, ["Başlık"], 3);
+  var cSender = headerIndex_(h, ["Gönderen"], 4);
+  var cDesc = headerIndex_(h, ["Açıklama"], 5);
+  var cRatio = headerIndex_(h, ["Oran"], -1);
+  var cOrder = headerIndex_(h, ["Sıra"], -1);
+  var cStatus = headerIndex_(h, ["Durum"], -1);
+  for (var i = 1; i < data.length; i++) {
+    var r = data[i];
+    var photo = String(r[cPhoto] || "").trim();
+    if (!/^https:\/\//i.test(photo)) continue;
+    if (cStatus >= 0 && isDraftStatus_(r[cStatus])) continue;
+    var year = r[cYear];
+    if (year instanceof Date) year = Utilities.formatDate(year, "GMT+3", "yyyy");
+    out.items.push({
+      id: String(r[cId] || ""),
+      photo: photo,
+      year: String(year == null ? "" : year).trim(),
+      title: String(r[cTitle] || "").trim(),
+      sender: String(r[cSender] || "").trim(),
+      description: String(r[cDesc] || "").trim(),
+      ratio: cRatio >= 0 ? (parseFloat(r[cRatio]) || null) : null,
+      order: cOrder >= 0 ? (parseFloat(r[cOrder]) || (i * 10)) : i * 10
+    });
+  }
+  out.items.sort(function(a, b) { return a.order - b.order; });
+  out.items.forEach(function(it) { delete it.order; });
+  return out;
+}
+
+function getAlbumResponse_() {
+  var cache = CacheService.getScriptCache();
+  try {
+    var cached = cache.get("public_album");
+    if (cached) return ContentService.createTextOutput(cached).setMimeType(ContentService.MimeType.JSON);
+  } catch (ce) {}
+  try {
+    var json = JSON.stringify(buildAlbumData_());
+    try { if (json.length < 95000) cache.put("public_album", json, PUBLIC_CACHE_SECONDS); } catch (ce2) {}
+    return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return jsonOutput_({ status: "error", message: err.toString() });
+  }
 }
 
 // =====================================================================
