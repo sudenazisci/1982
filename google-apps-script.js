@@ -563,6 +563,8 @@ var PAGE_FIELDS = [
   ["about-t20", "about", "Ana Sayfa · Biz Kimiz", "Paragraf", "text", "Sivil Toplumla İlişkiler Müdürlüğü onaylı güncel tüzüğümüze ulaşabilirsiniz.", ""],
   ["about-t21", "about", "Ana Sayfa · Biz Kimiz", "Düğme yazısı", "text", "Tüzüğü Görüntüle", ""],
   ["about-t22", "about", "Ana Sayfa · Biz Kimiz", "Düğme yazısı", "text", "İndir", ""],
+  ["about-t23", "about", "Ana Sayfa · Biz Kimiz", "Albüm bağlantısı: başlık", "text", "Hatıra Albümü", ""],
+  ["about-t24", "about", "Ana Sayfa · Biz Kimiz", "Albüm bağlantısı: yazı", "text", "Albüme göz atın, anılarınızı yâd etmek için tıklayın", ""],
   ["purpose-t1", "purpose", "Ana Sayfa · Amacımız", "Bölüm başlığı", "text", "Amacımız", ""],
   ["purpose-t2", "purpose", "Ana Sayfa · Amacımız", "Başlık altındaki yazı", "text", "Derneğimiz neden kuruldu?", ""],
   ["purpose-t3", "purpose", "Ana Sayfa · Amacımız", "Alıntı (büyük yazı)", "text", "Atatürk ilke ve inkılaplarına, laik ve demokratik Cumhuriyet değerlerine daima ve her koşulda sahip çıkan; bilimselliği, çağdaşlığı ve hukukun üstünlüğünü esas alan bir Sivil Toplum Kuruluşu olarak.", ""],

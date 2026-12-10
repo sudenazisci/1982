@@ -568,6 +568,52 @@ function initImageLightbox() {
   const lightboxCaption = document.getElementById('lightboxCaption');
   const closeBtn = document.getElementById('lightboxClose');
 
+  // Albümde: sağ/sol oklarla diğer fotoğraflara geçiş
+  let navList = [];
+  let navIndex = -1;
+  const prevBtn = document.createElement('button');
+  prevBtn.className = 'lightbox-nav lightbox-prev';
+  prevBtn.setAttribute('aria-label', 'Önceki fotoğraf');
+  prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+  const nextBtn = document.createElement('button');
+  nextBtn.className = 'lightbox-nav lightbox-next';
+  nextBtn.setAttribute('aria-label', 'Sonraki fotoğraf');
+  nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
+  const counter = document.createElement('div');
+  counter.className = 'lightbox-counter';
+  lightbox.appendChild(prevBtn);
+  lightbox.appendChild(nextBtn);
+  lightbox.querySelector('.lightbox-content').appendChild(counter);
+
+  function updateNav() {
+    const on = navList.length > 1;
+    lightbox.classList.toggle('has-nav', on);
+    counter.textContent = on ? `${navIndex + 1} / ${navList.length}` : '';
+  }
+  function showFromTrigger(trigger) {
+    const img = trigger.querySelector('img');
+    const src = trigger.getAttribute('data-full') || img?.currentSrc || img?.src;
+    const caption = trigger.getAttribute('data-caption') || img?.alt || trigger.querySelector('figcaption')?.textContent?.trim();
+    if (src) openLightbox(src, caption);
+  }
+  function step(dir) {
+    if (navList.length < 2) return;
+    navIndex = (navIndex + dir + navList.length) % navList.length;
+    showFromTrigger(navList[navIndex]);
+    updateNav();
+  }
+  prevBtn.addEventListener('click', e => { e.stopPropagation(); step(-1); });
+  nextBtn.addEventListener('click', e => { e.stopPropagation(); step(1); });
+  // Telefonda parmakla sağa/sola kaydırma
+  let touchX = null;
+  lightbox.addEventListener('touchstart', e => { touchX = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  lightbox.addEventListener('touchend', e => {
+    if (touchX === null || !navList.length) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
   function openLightbox(src, caption, videoUrl) {
     if (!lightboxImg) return;
     const content = lightbox.querySelector('.lightbox-content');
@@ -595,6 +641,8 @@ function initImageLightbox() {
 
   function closeLightbox() {
     lightbox.classList.remove('active');
+    lightbox.classList.remove('has-nav');
+    navList = [];
     const videoBox = lightbox.querySelector('.lightbox-video');
     if (videoBox) videoBox.innerHTML = ''; // video kapanınca sesi de kesilsin
     document.body.style.overflow = '';
@@ -609,10 +657,17 @@ function initImageLightbox() {
       openLightbox('', trigger.getAttribute('data-caption') || trigger.querySelector('figcaption')?.textContent?.trim(), video);
       return;
     }
-    const img = trigger.querySelector('img');
-    const src = trigger.getAttribute('data-full') || img?.currentSrc || img?.src;
-    const caption = trigger.getAttribute('data-caption') || img?.alt || trigger.querySelector('figcaption')?.textContent?.trim();
-    if (src) openLightbox(src, caption);
+    const albumGrid = trigger.closest('#albumGrid');
+    if (albumGrid) {
+      navList = Array.from(albumGrid.querySelectorAll('.album-item'))
+        .sort((a, b) => (+a.dataset.idx || 0) - (+b.dataset.idx || 0));
+      navIndex = navList.indexOf(trigger);
+    } else {
+      navList = [];
+      navIndex = -1;
+    }
+    showFromTrigger(trigger);
+    updateNav();
   });
 
   if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
@@ -620,9 +675,10 @@ function initImageLightbox() {
     if (e.target === lightbox) closeLightbox();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && lightbox.classList.contains('active')) {
-      closeLightbox();
-    }
+    if (!lightbox.classList.contains('active')) return;
+    if (e.key === 'Escape') closeLightbox();
+    else if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
   });
 }
 
@@ -1909,13 +1965,13 @@ function initAlbum() {
     // Her fotoğraf en kısa sütuna eklenir (oran panelde yüklenirken kaydedilir)
     const columns = Array.from({ length: cols }, () => []);
     const heights = new Array(cols).fill(0);
-    visible.forEach(it => {
+    visible.forEach((it, idx) => {
       const r = parseFloat(it.ratio);
       const ratio = r > 0.2 && r < 5 ? r : 0.8;
       const caption = (it.title || it.year || it.sender ? 0.42 : 0) + (it.description ? 0.22 : 0);
       let target = 0;
       for (let c = 1; c < cols; c++) if (heights[c] < heights[target] - 0.05) target = c;
-      columns[target].push(albumItemHtml(it));
+      columns[target].push(albumItemHtml(it, idx));
       heights[target] += ratio + caption + 0.12;
     });
     grid.innerHTML = columns.map(c => `<div class="album-col">${c.join('')}</div>`).join('');
@@ -2003,7 +2059,7 @@ function initAlbum() {
   })();
 }
 
-function albumItemHtml(it) {
+function albumItemHtml(it, idx) {
   const title = String(it.title || '').trim();
   const year = String(it.year || '').trim();
   const sender = String(it.sender || '').trim();
@@ -2018,7 +2074,7 @@ function albumItemHtml(it) {
   const caption = captionParts.join(' — ');
   const alt = title || desc || 'Hatıra albümü fotoğrafı';
   return `
-    <figure class="album-item lightbox-trigger" tabindex="0" role="button" aria-label="${escapeHTML('Büyüt: ' + alt)}"
+    <figure class="album-item lightbox-trigger" data-idx="${idx}" tabindex="0" role="button" aria-label="${escapeHTML('Büyüt: ' + alt)}"
       data-full="${escapeHTML(full)}" data-caption="${escapeHTML(caption)}">
       <div class="album-photo"><img src="${escapeHTML(thumb)}" data-orig="${escapeHTML(String(it.photo || ''))}" alt="${escapeHTML(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></div>
       ${(year || title || sender || desc) ? `<figcaption>

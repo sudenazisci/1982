@@ -9434,3 +9434,67 @@ body .page-hero {
   .nav-link:hover::after,
   .nav-link.active::after { width: calc(100% - 14px); }
 }
+
+/* Büyük fotoğraf: albümde önceki / sonraki */
+.lightbox-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(13, 27, 42, 0.7);
+  color: #fff;
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  transition: background 0.2s, border-color 0.2s;
+}
+.lightbox-nav:hover { background: rgba(201, 168, 76, 0.85); border-color: #c9a84c; }
+.lightbox-prev { left: max(14px, 2vw); }
+.lightbox-next { right: max(14px, 2vw); }
+.image-lightbox.has-nav .lightbox-nav { display: flex; }
+.lightbox-counter {
+  margin-top: 8px;
+  color: rgba(246, 243, 236, 0.75);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+}
+.lightbox-counter:empty { display: none; }
+@media (max-width: 640px) {
+  .lightbox-nav { width: 42px; height: 42px; top: auto; bottom: 22px; transform: none; }
+  .lightbox-prev { left: calc(50% - 56px); }
+  .lightbox-next { right: calc(50% - 56px); }
+  .image-lightbox.has-nav { padding-bottom: 80px; }
+}
+
+/* Ana sayfa · Biz Kimiz: albüme bağlantı */
+.about-album-link {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid var(--line, #e3dccb);
+  border-left: 3px solid var(--gold, #c9a84c);
+  color: var(--ink, #1b2233);
+  text-decoration: none;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+.about-album-link:hover {
+  border-color: var(--gold, #c9a84c);
+  box-shadow: 0 6px 18px rgba(18, 35, 63, 0.08);
+  transform: translateY(-1px);
+}
+.about-album-link > i:first-child { color: var(--gold-dark, #9d7a30); font-size: 1.25rem; }
+.about-album-link span { flex: 1; display: flex; flex-direction: column; line-height: 1.35; }
+.about-album-link strong { font-family: var(--f-display, 'Fraunces', serif); font-weight: 600; font-size: 1rem; color: var(--navy-deep, #12233f); }
+.about-album-link small { font-size: 0.84rem; color: var(--muted, #6f7480); }
+.about-album-link > i:last-child { color: var(--navy-deep, #12233f); font-size: 0.85rem; transition: transform 0.2s; }
+.about-album-link:hover > i:last-child { transform: translateX(3px); }
