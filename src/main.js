@@ -1056,18 +1056,10 @@ function applyDynamicSettings(settings) {
       if (!a.classList.contains('call-act')) a.textContent = settings.phone;
     });
   }
-  if (settings.phone) {
-    const waBtn = document.getElementById('albumSendBtn');
-    let digits = settings.phone.replace(/\D/g, '');
-    if (digits.startsWith('0')) digits = '9' + digits;
-    else if (digits.length === 10) digits = '90' + digits;
-    if (waBtn && /^90\d{10}$/.test(digits)) {
-      waBtn.href = waBtn.href.replace(/wa\.me\/\d+/, 'wa.me/' + digits);
-    }
-  }
   if (settings.email) {
     document.querySelectorAll('a[href^="mailto:"]').forEach(a => {
-      a.href = `mailto:${settings.email}`;
+      const query = (a.getAttribute('href') || '').split('?')[1];
+      a.href = `mailto:${settings.email}` + (query ? `?${query}` : '');
       const addrSpan = a.querySelector('.contact-email-addr');
       if (addrSpan) {
         addrSpan.textContent = settings.email;

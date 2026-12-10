@@ -707,7 +707,7 @@ var PAGE_FIELDS = [
   ["album-t2", "album", "Hatıra Albümü Sayfası", "Sayfa başlığı", "text", "Gaziemir'den bugüne ortak hafızamız", ""],
   ["album-t3", "album", "Hatıra Albümü Sayfası", "Başlığın yanındaki yazı", "text", "Arkadaşlarımızın sandıklarından, albümlerinden çıkan fotoğraflar. Her karede bir isim, bir yıl, bir hikâye.", ""],
   ["album-t4", "album", "Hatıra Albümü Sayfası", "Alttaki kutu: başlık", "text", "Sizin de eski bir fotoğrafınız var mı?", ""],
-  ["album-t5", "album", "Hatıra Albümü Sayfası", "Alttaki kutu: yazı", "text", "Fotoğrafı WhatsApp'tan gönderin; yılını ve karedeki arkadaşların isimlerini de yazarsanız albüme ekleyelim.", ""],
+  ["album-t5", "album", "Hatıra Albümü Sayfası", "Alttaki kutu: yazı", "text", "Fotoğrafı bilgi@1982havacilar.org.tr adresine e-postayla gönderin; yılını ve karedeki arkadaşların isimlerini de yazarsanız albüme ekleyelim.", ""],
   ["album-t6", "album", "Hatıra Albümü Sayfası", "Alttaki kutu: düğme yazısı", "text", "Fotoğraf Gönder", ""],
   ["album-t7", "album", "Hatıra Albümü Sayfası", "Albüm boşken çıkan yazı", "text", "Albüme henüz fotoğraf eklenmedi. İlk fotoğrafı siz gönderin!", ""],
   ["album-t8", "album", "Hatıra Albümü Sayfası", "Daha fazla düğmesi", "text", "Daha fazla fotoğraf göster", ""]
