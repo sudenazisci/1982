@@ -1840,10 +1840,26 @@ function updatePageTexts(map) {
 // ==========================================
 const ALBUM_CACHE_KEY = '1982_album_cache_v1';
 const ALBUM_PAGE_SIZE = 24;
+// Albümün hazır fotoğrafları (public/album-foto). Panel bağlanınca bunlar E-Tablo'dan gelir ve
+// oradan düzenlenir; bu liste yalnızca albüm verisi hiç alınamazsa gösterilir.
+const ALBUM_DEFAULTS = [
+  {"id": "sabit_album_1", "photo": "/album-foto/01.jpg", "year": "", "title": "Gaziemir'de devre arkadaşları", "sender": "", "description": "", "ratio": 0.69},
+  {"id": "sabit_album_2", "photo": "/album-foto/02.jpg", "year": "", "title": "Uçak üstüne and içtiler", "sender": "", "description": "Temel askerlik eğitimini tamamlayan astsubay adaylarının yemin töreni.", "ratio": 0.786},
+  {"id": "sabit_album_3", "photo": "/album-foto/03.jpg", "year": "", "title": "Bizler nam-ı değer temelcileriz", "sender": "", "description": "", "ratio": 0.68},
+  {"id": "sabit_album_4", "photo": "/album-foto/04.jpg", "year": "", "title": "Bunlar da operatörlerimiz", "sender": "", "description": "", "ratio": 0.685},
+  {"id": "sabit_album_5", "photo": "/album-foto/05.jpg", "year": "", "title": "Modern Tulumbacılar", "sender": "", "description": "", "ratio": 0.684},
+  {"id": "sabit_album_6", "photo": "/album-foto/06.jpg", "year": "", "title": "Afedersiniz buzdolapçı mısınız?", "sender": "", "description": "", "ratio": 0.757},
+  {"id": "sabit_album_7", "photo": "/album-foto/07.jpg", "year": "", "title": "Hava İstihkam Okul Komutanlığı", "sender": "", "description": "", "ratio": 0.664},
+  {"id": "sabit_album_8", "photo": "/album-foto/08.jpg", "year": "", "title": "Sınıfta eğitim", "sender": "", "description": "", "ratio": 0.664},
+  {"id": "sabit_album_9", "photo": "/album-foto/09.jpg", "year": "", "title": "Derste", "sender": "", "description": "", "ratio": 0.664}
+];
 
 /** Drive / Google fotoğraf adresini istenen genişlikte küçük kopyaya çevirir. */
 function albumImageUrl(url, width) {
-  const raw = String(url || '').trim();
+  let raw = String(url || '').trim();
+  // Sitenin kendi fotoğrafları (ör. /album-foto/01.jpg) aynı adresten açılır
+  raw = raw.replace(/^https:\/\/(www\.)?1982havacilar\.org\.tr(?=\/)/i, '');
+  if (/^\/(?!\/)/.test(raw)) return raw;
   if (!/^https:\/\//i.test(raw)) return '';
   let id = '';
   let m = raw.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]{20,})/i);
@@ -1966,8 +1982,8 @@ function initAlbum() {
         if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 700));
       }
     }
-    // Hiç alınamadıysa ve önbellek de yoksa boş durum göster
-    if (!hadCache) setItems([], true);
+    // Hiç alınamadıysa ve önbellek de yoksa hazır fotoğrafları göster
+    if (!hadCache) setItems(ALBUM_DEFAULTS, true);
   })();
 }
 

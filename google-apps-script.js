@@ -351,6 +351,7 @@ function initAllSheets(ss) {
     shAlbum.setFrozenRows(1);
   }
   ensureColumns_(shAlbum, ALBUM_HEADERS);
+  seedAlbum_(shAlbum);
 
   // 7. SİLİNENLER (geri alma için)
   var shTrash = ss.getSheetByName("Silinenler") || ss.insertSheet("Silinenler");
@@ -1495,6 +1496,47 @@ function uploadAdminFiles(files, token, target) {
 // =====================================================================
 // Fotoğraflar Drive'da "1982 Havacılar Web Belgeleri / Hatıra Albümü" klasörüne yüklenir,
 // bilgileri E-Tablo'daki "Album" sayfasında tutulur. Site ?action=getAlbum ile okur.
+
+/**
+ * Sitede hazır gelen albüm fotoğraflarını (public/album-foto) bir kez "sabit_album_N" kayıtları
+ * olarak Album sayfasına yazar; böylece panelden düzenlenip silinebilirler. Bir daha eklenmez.
+ */
+function seedAlbum_(sheet) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty("ALBUM_SEEDED") === "1") return;
+  var seed = [
+    ["01.jpg", "", "Gaziemir'de devre arkadaşları", "", 0.69],
+    ["02.jpg", "", "Uçak üstüne and içtiler", "Temel askerlik eğitimini tamamlayan astsubay adaylarının yemin töreni.", 0.786],
+    ["03.jpg", "", "Bizler nam-ı değer temelcileriz", "", 0.68],
+    ["04.jpg", "", "Bunlar da operatörlerimiz", "", 0.685],
+    ["05.jpg", "", "Modern Tulumbacılar", "", 0.684],
+    ["06.jpg", "", "Afedersiniz buzdolapçı mısınız?", "", 0.757],
+    ["07.jpg", "", "Hava İstihkam Okul Komutanlığı", "", 0.664],
+    ["08.jpg", "", "Sınıfta eğitim", "", 0.664],
+    ["09.jpg", "", "Derste", "", 0.664]
+  ];
+  var data = sheet.getDataRange().getValues();
+  var headers = data[0].map(function(h) { return String(h).trim(); });
+  var hasSeed = data.slice(1).some(function(r) { return String(r[0]).indexOf("sabit_album_") === 0; });
+  if (!hasSeed) {
+    var now = new Date();
+    var rows = seed.map(function(r, n) {
+      var rec = {
+        "ID": "sabit_album_" + (n + 1), "Fotoğraf": SITE_URL + "/album-foto/" + r[0], "Yıl": r[1], "Başlık": r[2],
+        "Gönderen": "", "Açıklama": r[3], "Oran": r[4], "Sıra": (n + 1) * 10, "Durum": "Yayınlandı", "Güncellenme": now
+      };
+      return headers.map(function(h) { return rec[h] !== undefined ? rec[h] : ""; });
+    });
+    // Panelden önceden eklenmiş fotoğraflar varsa, hazır fotoğraflar onlardan sonra gelir
+    var maxOrder = 0, oc = headers.indexOf("Sıra");
+    for (var i = 1; i < data.length && oc !== -1; i++) { var o = parseFloat(data[i][oc]); if (!isNaN(o) && o > maxOrder) maxOrder = o; }
+    if (maxOrder && oc !== -1) rows.forEach(function(r, n) { r[oc] = maxOrder + (n + 1) * 10; });
+    var yc = headers.indexOf("Yıl");
+    if (yc !== -1) sheet.getRange(sheet.getLastRow() + 1, yc + 1, rows.length, 1).setNumberFormat("@");
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
+  }
+  props.setProperty("ALBUM_SEEDED", "1");
+}
 
 function getAlbumUploadFolder_() {
   var props = PropertiesService.getScriptProperties();
