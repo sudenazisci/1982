@@ -1834,6 +1834,8 @@ const ALBUM_CACHE_KEY = '1982_album_cache_v1';
 const ALBUM_PAGE_SIZE = 24;
 // Albümün hazır fotoğrafları (public/album-foto). Panel bağlanınca bunlar E-Tablo'dan gelir ve
 // oradan düzenlenir; bu liste yalnızca albüm verisi hiç alınamazsa gösterilir.
+// batch: hangi grupta geldiği (Apps Script ALBUM_SEED_BATCHES ile aynı sıra)
+const ALBUM_SEED_VERSION = 2;
 const ALBUM_DEFAULTS = [
   {"id": "sabit_album_1", "photo": "/album-foto/01.jpg", "year": "", "title": "Gaziemir'de devre arkadaşları", "sender": "", "description": "", "ratio": 0.69},
   {"id": "sabit_album_2", "photo": "/album-foto/02.jpg", "year": "", "title": "Uçak üstüne and içtiler", "sender": "", "description": "Temel askerlik eğitimini tamamlayan astsubay adaylarının yemin töreni.", "ratio": 0.786},
@@ -1843,7 +1845,17 @@ const ALBUM_DEFAULTS = [
   {"id": "sabit_album_6", "photo": "/album-foto/06.jpg", "year": "", "title": "Afedersiniz buzdolapçı mısınız?", "sender": "", "description": "", "ratio": 0.757},
   {"id": "sabit_album_7", "photo": "/album-foto/07.jpg", "year": "", "title": "Hava İstihkam Okul Komutanlığı", "sender": "", "description": "", "ratio": 0.664},
   {"id": "sabit_album_8", "photo": "/album-foto/08.jpg", "year": "", "title": "Sınıfta eğitim", "sender": "", "description": "", "ratio": 0.664},
-  {"id": "sabit_album_9", "photo": "/album-foto/09.jpg", "year": "", "title": "Derste", "sender": "", "description": "", "ratio": 0.664}
+  {"id": "sabit_album_9", "photo": "/album-foto/09.jpg", "year": "", "title": "Derste", "sender": "", "description": "", "ratio": 0.664},
+  {"id": "sabit_album_10", "photo": "/album-foto/10.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_11", "photo": "/album-foto/11.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_12", "photo": "/album-foto/12.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_13", "photo": "/album-foto/13.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_14", "photo": "/album-foto/14.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_15", "photo": "/album-foto/15.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_16", "photo": "/album-foto/16.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_17", "photo": "/album-foto/17.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_18", "photo": "/album-foto/18.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2},
+  {"id": "sabit_album_19", "photo": "/album-foto/19.jpg", "year": "", "title": "", "sender": "", "description": "", "ratio": 0.75, "batch": 2}
 ];
 
 /** Drive / Google fotoğraf adresini istenen genişlikte küçük kopyaya çevirir. */
@@ -1970,7 +1982,14 @@ function initAlbum() {
         if (data && data.status === 'success' && Array.isArray(data.items)) {
           // Albüm panelde henüz kurulmadıysa (managed değil) hazır fotoğraflar gösterilir
           if (data.managed === false && !data.items.length) { setItems(ALBUM_DEFAULTS, true); return; }
-          setItems(data.items, false);
+          // Apps Script henüz son hazır fotoğraf grubunu E-Tablo'ya yazmadıysa o fotoğraflar sona eklenir
+          const serverSeed = Number(data.seedVersion) || 1;
+          let list = data.items;
+          if (serverSeed < ALBUM_SEED_VERSION) {
+            const have = new Set(list.map(it => it.id));
+            list = list.concat(ALBUM_DEFAULTS.filter(d => (d.batch || 1) > serverSeed && !have.has(d.id)));
+          }
+          setItems(list, false);
           return;
         }
         throw new Error('Albüm verisi alınamadı');

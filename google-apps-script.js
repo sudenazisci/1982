@@ -20,7 +20,7 @@
 
 var SPREADSHEET_NAME = "1982 Havacılar Web Sitesi İçerik Yönetimi";
 var DRIVE_FOLDER_NAME = "1982 Havacılar Web Belgeleri";
-var SCHEMA_VERSION = "v5.7.1";
+var SCHEMA_VERSION = "v5.7.2";
 var SITE_URL = "https://1982havacilar.org.tr";
 var SESSION_SECONDS = 6 * 60 * 60;       // 6 saat
 var PUBLIC_CACHE_SECONDS = 120;          // site verisi 2 dk önbellekte tutulur
@@ -1501,10 +1501,10 @@ function uploadAdminFiles(files, token, target) {
  * Sitede hazır gelen albüm fotoğraflarını (public/album-foto) bir kez "sabit_album_N" kayıtları
  * olarak Album sayfasına yazar; böylece panelden düzenlenip silinebilirler. Bir daha eklenmez.
  */
-function seedAlbum_(sheet) {
-  var props = PropertiesService.getScriptProperties();
-  if (props.getProperty("ALBUM_SEEDED") === "1") return;
-  var seed = [
+// Hazır albüm fotoğrafları, gruplar hâlinde. Her grup E-Tablo'ya yalnızca BİR KEZ yazılır
+// (panelden silinen bir fotoğraf geri gelmez). Yeni grup eklemek için listeye yeni bir grup ekleyin.
+var ALBUM_SEED_BATCHES = [
+  { prop: "ALBUM_SEEDED", first: 1, rows: [
     ["01.jpg", "", "Gaziemir'de devre arkadaşları", "", 0.69],
     ["02.jpg", "", "Uçak üstüne and içtiler", "Temel askerlik eğitimini tamamlayan astsubay adaylarının yemin töreni.", 0.786],
     ["03.jpg", "", "Bizler nam-ı değer temelcileriz", "", 0.68],
@@ -1514,28 +1514,64 @@ function seedAlbum_(sheet) {
     ["07.jpg", "", "Hava İstihkam Okul Komutanlığı", "", 0.664],
     ["08.jpg", "", "Sınıfta eğitim", "", 0.664],
     ["09.jpg", "", "Derste", "", 0.664]
-  ];
-  var data = sheet.getDataRange().getValues();
-  var headers = data[0].map(function(h) { return String(h).trim(); });
-  var hasSeed = data.slice(1).some(function(r) { return String(r[0]).indexOf("sabit_album_") === 0; });
-  if (!hasSeed) {
-    var now = new Date();
-    var rows = seed.map(function(r, n) {
-      var rec = {
-        "ID": "sabit_album_" + (n + 1), "Fotoğraf": SITE_URL + "/album-foto/" + r[0], "Yıl": r[1], "Başlık": r[2],
-        "Gönderen": "", "Açıklama": r[3], "Oran": r[4], "Sıra": (n + 1) * 10, "Durum": "Yayınlandı", "Güncellenme": now
-      };
-      return headers.map(function(h) { return rec[h] !== undefined ? rec[h] : ""; });
-    });
-    // Panelden önceden eklenmiş fotoğraflar varsa, hazır fotoğraflar onlardan sonra gelir
+  ] },
+  { prop: "ALBUM_SEEDED_2", first: 10, rows: [
+    ["10.jpg", "", "", "", 0.75],
+    ["11.jpg", "", "", "", 0.75],
+    ["12.jpg", "", "", "", 0.75],
+    ["13.jpg", "", "", "", 0.75],
+    ["14.jpg", "", "", "", 0.75],
+    ["15.jpg", "", "", "", 0.75],
+    ["16.jpg", "", "", "", 0.75],
+    ["17.jpg", "", "", "", 0.75],
+    ["18.jpg", "", "", "", 0.75],
+    ["19.jpg", "", "", "", 0.75]
+  ] }
+];
+
+function albumSeedVersion_() {
+  var props = PropertiesService.getScriptProperties();
+  var v = 0;
+  for (var b = 0; b < ALBUM_SEED_BATCHES.length; b++) {
+    if (props.getProperty(ALBUM_SEED_BATCHES[b].prop) === "1") v = b + 1; else break;
+  }
+  return v;
+}
+
+/**
+ * Sitede hazır gelen albüm fotoğraflarını (public/album-foto) "sabit_album_N" kayıtları olarak
+ * Album sayfasına yazar; böylece panelden düzenlenip silinebilirler.
+ */
+function seedAlbum_(sheet) {
+  var props = PropertiesService.getScriptProperties();
+  ALBUM_SEED_BATCHES.forEach(function(batch) {
+    if (props.getProperty(batch.prop) === "1") return;
+    var data = sheet.getDataRange().getValues();
+    var headers = data[0].map(function(h) { return String(h).trim(); });
+    var existing = {};
+    data.slice(1).forEach(function(r) { existing[String(r[0]).trim()] = true; });
     var maxOrder = 0, oc = headers.indexOf("Sıra");
     for (var i = 1; i < data.length && oc !== -1; i++) { var o = parseFloat(data[i][oc]); if (!isNaN(o) && o > maxOrder) maxOrder = o; }
-    if (maxOrder && oc !== -1) rows.forEach(function(r, n) { r[oc] = maxOrder + (n + 1) * 10; });
-    var yc = headers.indexOf("Yıl");
-    if (yc !== -1) sheet.getRange(sheet.getLastRow() + 1, yc + 1, rows.length, 1).setNumberFormat("@");
-    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
-  }
-  props.setProperty("ALBUM_SEEDED", "1");
+    maxOrder = Math.floor(maxOrder / 10) * 10;
+    var now = new Date();
+    var rows = [];
+    batch.rows.forEach(function(r, n) {
+      var id = "sabit_album_" + (batch.first + n);
+      if (existing[id]) return;
+      var rec = {
+        "ID": id, "Fotoğraf": SITE_URL + "/album-foto/" + r[0], "Yıl": r[1], "Başlık": r[2],
+        "Gönderen": "", "Açıklama": r[3], "Oran": r[4], "Sıra": maxOrder + (rows.length + 1) * 10, "Durum": "Yayınlandı", "Güncellenme": now
+      };
+      rows.push(headers.map(function(h) { return rec[h] !== undefined ? rec[h] : ""; }));
+    });
+    if (rows.length) {
+      var start = sheet.getLastRow() + 1;
+      var yc = headers.indexOf("Yıl");
+      if (yc !== -1) sheet.getRange(start, yc + 1, rows.length, 1).setNumberFormat("@");
+      sheet.getRange(start, 1, rows.length, headers.length).setValues(rows);
+    }
+    props.setProperty(batch.prop, "1");
+  });
 }
 
 /**
@@ -1545,7 +1581,7 @@ function seedAlbum_(sheet) {
 function ensureAlbumSheet_(ss) {
   var sheet = ss.getSheetByName(ALBUM_SHEET);
   var props = PropertiesService.getScriptProperties();
-  if (sheet && sheet.getLastRow() > 0 && props.getProperty("ALBUM_SEEDED") === "1") return sheet;
+  if (sheet && sheet.getLastRow() > 0 && albumSeedVersion_() === ALBUM_SEED_BATCHES.length) return sheet;
   var lock = LockService.getScriptLock();
   var locked = false;
   try { locked = lock.tryLock(25000); } catch (e) {}
@@ -1672,8 +1708,8 @@ function saveAlbumPhoto(record, token) {
 function buildAlbumData_() {
   var ss = getSpreadsheet();
   var sheet = ensureAlbumSheet_(ss);
-  var managed = PropertiesService.getScriptProperties().getProperty("ALBUM_SEEDED") === "1";
-  var out = { status: "success", timestamp: new Date().toISOString(), managed: managed, items: [] };
+  var seedVersion = albumSeedVersion_();
+  var out = { status: "success", timestamp: new Date().toISOString(), managed: seedVersion > 0, seedVersion: seedVersion, items: [] };
   if (!sheet || sheet.getLastRow() <= 1) return out;
   var data = sheet.getDataRange().getValues();
   var h = data[0];
