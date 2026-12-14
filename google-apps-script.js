@@ -504,8 +504,8 @@ function headerIndex_(headers, names, fallback) {
 // =====================================================================
 var PAGE_FIELDS = [
   ["navbar-g1", "navbar", "Üst Menü (tüm sayfalar)", "Menüdeki logo", "img", "", "/assets/logo-dernek-ihmBJWet.jpg"],
-  ["navbar-t2", "navbar", "Üst Menü (tüm sayfalar)", "Logo yanındaki yazı (üst)", "text", "1982", ""],
-  ["navbar-t3", "navbar", "Üst Menü (tüm sayfalar)", "Logo yanındaki yazı (alt)", "text", "Mezunu Havacılar", ""],
+  ["navbar-t2", "navbar", "Üst Menü (tüm sayfalar)", "Logo yanındaki yazı (üst)", "text", "1982 Mezunu", ""],
+  ["navbar-t3", "navbar", "Üst Menü (tüm sayfalar)", "Logo yanındaki yazı (alt)", "text", "Havacılar Derneği", ""],
   ["navbar-t4", "navbar", "Üst Menü (tüm sayfalar)", "Menü yazısı", "text", "Ana Sayfa", ""],
   ["navbar-t5", "navbar", "Üst Menü (tüm sayfalar)", "Menü yazısı", "text", "Kurumsal Kimlik", ""],
   ["navbar-t6", "navbar", "Üst Menü (tüm sayfalar)", "Menü yazısı", "text", "Biz Kimiz", ""],

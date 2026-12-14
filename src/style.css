@@ -9498,3 +9498,72 @@ body .page-hero {
 .about-album-link small { font-size: 0.84rem; color: var(--muted, #6f7480); }
 .about-album-link > i:last-child { color: var(--navy-deep, #12233f); font-size: 0.85rem; transition: transform 0.2s; }
 .about-album-link:hover > i:last-child { transform: translateX(3px); }
+=======
+/* ---------- NAVBAR: dernek adı + anasayfa bağlantısı ---------- */
+a.nav-logo {
+  display: block;
+  text-decoration: none;
+  transition: transform .2s var(--ease), box-shadow .2s var(--ease);
+}
+
+a.nav-logo:hover {
+  transform: scale(1.04);
+}
+
+a.nav-logo:focus-visible {
+  outline: 2px solid var(--champagne);
+  outline-offset: 3px;
+}
+
+a.nav-brand-text {
+  text-decoration: none;
+  color: inherit;
+}
+
+.nav-brand-text .nav-year {
+  font-family: 'Manrope', sans-serif !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: .22em !important;
+  text-transform: uppercase;
+  color: var(--brass-soft, #d8c08a);
+  line-height: 1.2 !important;
+}
+
+.nav-brand-text .nav-subtitle {
+  font-family: 'Fraunces', serif !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  letter-spacing: .01em !important;
+  text-transform: none !important;
+  color: var(--champagne, #f1e4c3);
+  opacity: 1 !important;
+  line-height: 1.1 !important;
+}
+
+@media (max-width: 600px) {
+  .nav-brand-text .nav-year {
+    font-size: 7.5px !important;
+    letter-spacing: .16em !important;
+  }
+
+  /* Bayrağa çarpmasın diye iki satıra iner: Havacılar / Derneği */
+  .nav-brand-text .nav-subtitle {
+    font-size: 12px !important;
+    white-space: normal !important;
+    max-width: 72px;
+    line-height: 1.05 !important;
+  }
+}
+
+/* Çok dar telefonlarda bayrak, yazı ile menü düğmesinin arasına kayar */
+@media (max-width: 380px) {
+  .nav-center {
+    left: 63% !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.nav-logo { transition: none; }
+  a.nav-logo:hover { transform: none; }
+}
